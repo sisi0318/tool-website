@@ -4,8 +4,12 @@ import { copyTextToClipboard as writeClipboardText } from "@/lib/clipboard"
 import { useIncomingInput } from "@/hooks/use-incoming-input"
 import { fileBaseName } from "@/lib/output-name"
 import { createClientId } from "@/lib/client-id"
+import { toolTransfers, ToolTransferError } from "@/lib/tool-transfer"
 
 import { useState, useRef, useCallback, useMemo, useEffect } from "react"
+import { useRouter } from "next/navigation"
+import { SendToMenu } from "@/components/tools/send-to-menu"
+import { useWorkspace } from "@/components/workspace-context"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -24,13 +28,18 @@ import { useToast } from "@/hooks/use-toast"
 import { useTranslations } from "@/hooks/use-translations"
 import { zhExifViewer } from "@/lib/translations/zh-namespaces/exifViewer"
 import { formatExifDate } from "@/lib/exif-date"
+import {
+  extractSensitiveSummary,
+  IMAGE_WATERMARK_LIMITS,
+  inspectBinaryContainerMetadata,
+} from "@/lib/image-watermark-tools"
 import { downloadBlob } from "@/lib/object-url"
 import {
   Upload, ImageIcon, MapPin, Camera, Calendar, Info, X, Download,
   ExternalLink, Search, Filter, Grid3X3, List, Eye, Copy,
   FileImage, Settings, Zap, Globe, Compass, Palette,
   Maximize2, RotateCw, AlertCircle, CheckCircle2,
-  ChevronDown, ChevronUp, Trash2, Star
+  ChevronDown, ChevronUp, Trash2, Star, ShieldCheck
 } from "lucide-react"
 
 interface ExifData {
@@ -42,6 +51,7 @@ interface ProcessedImage {
   file: File
   imageUrl: string
   exifData: ExifData | null
+  privacyFieldCount: number
   error: string | null
   isProcessing: boolean
   isStarred: boolean
@@ -66,6 +76,9 @@ interface ExifCategory {
 export default function ExifViewerPage() {
   const { toast } = useToast()
   const t = useTranslations("exifViewer", zhExifViewer)
+  const transferT = useTranslations("toolTransfer")
+  const router = useRouter()
+  const workspace = useWorkspace()
 
   // 状态管理
   const [images, setImages] = useState<ProcessedImage[]>([])
@@ -105,6 +118,7 @@ export default function ExifViewerPage() {
       file,
       imageUrl,
       exifData: null,
+      privacyFieldCount: 0,
       error: null,
       isProcessing: true,
       isStarred: false
@@ -124,7 +138,63 @@ export default function ExifViewerPage() {
         ihdr: true,
       } as any)
 
+      // 单独审计真实隐私字段（排除 JFIF / PNG IHDR / ICC 色彩配置等非隐私容器头）
+      const privacyExif = (await exifr
+        .parse(file, {
+          tiff: true,
+          xmp: true,
+          iptc: true,
+          jfif: false,
+          ihdr: false,
+          icc: false,
+        } as any)
+        .catch(() => undefined)) as Record<string, unknown> | undefined
+
+      const IGNORED_NON_PRIVACY_KEYS = new Set([
+        "errors",
+        "ImageWidth",
+        "ImageHeight",
+        "BitDepth",
+        "ColorType",
+        "Compression",
+        "Filter",
+        "Interlace",
+        "ProfileName",
+      ])
+      let privacyFieldCount = privacyExif
+        ? Object.entries(privacyExif).filter(
+            ([key, val]) =>
+              !IGNORED_NON_PRIVACY_KEYS.has(key) &&
+              val !== undefined &&
+              val !== null &&
+              val !== "",
+          ).length
+        : 0
+
+      if (file.size > 0 && file.size <= IMAGE_WATERMARK_LIMITS.inputBytes) {
+        try {
+          const buf =
+            typeof file.arrayBuffer === "function"
+              ? await file.arrayBuffer()
+              : await new Promise<ArrayBuffer>((resolve, reject) => {
+                  const reader = new FileReader()
+                  reader.onload = () => resolve(reader.result as ArrayBuffer)
+                  reader.onerror = () => reject(reader.error)
+                  reader.readAsArrayBuffer(file)
+                })
+          const container = inspectBinaryContainerMetadata(new Uint8Array(buf))
+          const audit = extractSensitiveSummary(privacyExif ?? null, container)
+          privacyFieldCount = audit.privacyFieldCount
+          if (privacyFieldCount === 0 && audit.hasPrivacyMetadata) {
+            privacyFieldCount = 1
+          }
+        } catch {
+          // Non-JPEG/PNG/WebP formats (TIFF/BMP/GIF) rely on privacyExif count above
+        }
+      }
+
       processedImage.exifData = exif || {}
+      processedImage.privacyFieldCount = privacyFieldCount
       processedImage.isProcessing = false
 
       return processedImage
@@ -485,6 +555,23 @@ export default function ExifViewerPage() {
     window.open(url, '_blank')
   }
 
+  // 一键前往无损抹除隐私元数据
+  const openInLosslessStripper = (file: File) => {
+    try {
+      const id = toolTransfers.put(file, "exif-viewer-strip", "image-watermark", file.name)
+      if (workspace) {
+        workspace.openTool("image-watermark", { handoff: id, feature: "strip" })
+      } else {
+        router.push(`/tools/image-watermark?feature=strip#handoff=${encodeURIComponent(id)}`)
+      }
+    } catch (error) {
+      toast({
+        title: transferT(error instanceof ToolTransferError ? error.code : "failed"),
+        variant: "destructive",
+      })
+    }
+  }
+
   // 选中的图片
   const selectedImage = images.find(img => img.id === selectedImageId)
   const categories = selectedImage?.exifData ? categorizeExifData(selectedImage.exifData) : []
@@ -761,7 +848,7 @@ export default function ExifViewerPage() {
 
                       {/* 操作按钮 */}
                       <div className="space-y-2">
-                        <div className="flex gap-2">
+                        <div className="flex flex-wrap gap-2">
                           <Select value={exportFormat} onValueChange={(value: "json" | "csv" | "txt") => setExportFormat(value)}>
                             <SelectTrigger className="flex-1" aria-label={t("exportFormat")}>
                               <SelectValue />
@@ -776,7 +863,32 @@ export default function ExifViewerPage() {
                             <Download className="h-4 w-4 mr-2" />
                             {t("export")}
                           </Button>
+                          <SendToMenu
+                            value={selectedImage.file}
+                            source={t("title")}
+                            filename={selectedImage.file.name}
+                          />
                         </div>
+
+                        {selectedImage.privacyFieldCount > 0 && (
+                          <div className="rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] p-3 space-y-2">
+                            <p className="text-xs font-medium text-[var(--md-sys-color-on-surface)]">
+                              {t("privacyDetectedAlert").replace("{count}", String(selectedImage.privacyFieldCount))}
+                            </p>
+                            <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                              {t("stripMetadataHint")}
+                            </p>
+                            <Button
+                              type="button"
+                              size="sm"
+                              className="w-full"
+                              onClick={() => openInLosslessStripper(selectedImage.file)}
+                            >
+                              <ShieldCheck className="h-4 w-4 mr-2" />
+                              {t("stripMetadataBtn")}
+                            </Button>
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>

@@ -128,4 +128,7 @@ export const zhExifViewer = {
   contrast: "对比度",
   saturation: "饱和度",
   sharpness: "锐度",
+  stripMetadataBtn: "一键无损抹除隐私 (EXIF/GPS)",
+  stripMetadataHint: "发现可识别的拍摄设备、时间或位置元数据，可前往二进制无损擦除器零画质损失彻底清零。",
+  privacyDetectedAlert: "检测到 {count} 项元数据（含相机/时间/GPS 等敏感信息）",
 }

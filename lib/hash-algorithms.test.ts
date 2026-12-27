@@ -25,12 +25,12 @@ const VECTORS: Array<[string, number | undefined, string]> = [
   ["shake", 128, "5881092dd818bf5cf8a3ddb793fbcba7"],
   ["shake", 256, "483366601360a8771c6863080cc4114d8db44530f8f1e1ee4f94ea37e78b5739"],
   ["blake2s256", undefined, "508c5e8c327c14e2e1a72ba34eeb452f37458b209ed63a294d999b4c86675982"],
-  [
-    "blake2b512",
-    undefined,
-    "ba80a53f981c4d0d6a2797b69f12f6e94c212f14685ac4b74b12bb6fdbffa2d1" +
-      "7d87c5392aab792dc252d5de4533cc9518d38aa8dbf1925ab92386edd4009923",
-  ],
+  ["blake2b512", undefined, "ba80a53f981c4d0d6a2797b69f12f6e94c212f14685ac4b74b12bb6fdbffa2d17d87c5392aab792dc252d5de4533cc9518d38aa8dbf1925ab92386edd4009923"],
+  ["blake3", undefined, "6437b3ac38465133ffb63b75273a8db548c558465d79db03fd359c6cd5bd9d85"],
+  ["xxhash32", undefined, "32d153ff"],
+  ["xxhash64", undefined, "44bc2cf5ad770999"],
+  ["xxhash3", undefined, "78af5f94892f3950"],
+  ["xxhash128", undefined, "06b05ab6733a618578af5f94892f3950"],
   ["sm3", undefined, "66c7f0f462eeedd9d1f2d46bdc10e4e24167c4875cf2f7a2297da02b8f4ba8e0"],
   ["sha512", 224, "4634270f707b6a54daae7530460842e20e37ed265ceee9a43e8924aa"],
   ["sha512", 256, "53048e2681941ef99b2e29b76b4c7dabe4c2d0c634fc6d46e0e2f13107e7af23"],
@@ -89,6 +89,15 @@ describe("hash-algorithms", () => {
     )
     expect(await hashBytes(new Uint8Array(), "sm3", undefined, "hex")).toBe(
       "1ab21d8355cfa17f8e61194831e81a8f22bec8c728fefb747ed035eb5082aa2b",
+    )
+    expect(await hashBytes(new Uint8Array(), "blake3", undefined, "hex")).toBe(
+      "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262",
+    )
+    expect(await hashBytes(new Uint8Array(), "xxhash64", undefined, "hex")).toBe(
+      "ef46db3751d8e999",
+    )
+    expect(await hashBytes(new Uint8Array(), "xxhash3", undefined, "hex")).toBe(
+      "2d06800538d394c2",
     )
   })
 

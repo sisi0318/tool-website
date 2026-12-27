@@ -4,10 +4,61 @@ export interface RgbaFrame {
   height: number
 }
 
+export type GifDisposalMethod = 0 | 1 | 2 | 3
+export type GifPaletteMode = "per-frame" | "global"
+
+export interface AnimatedGifFrameInput extends RgbaFrame {
+  /** Frame delay in milliseconds (rounded to 10ms centiseconds; default 100ms). */
+  delayMs?: number
+  /** Explicit centisecond delay (0..65535); overrides delayMs when provided. */
+  delayCs?: number
+  /** Sub-frame X offset inside the logical screen (default 0). */
+  left?: number
+  /** Sub-frame Y offset inside the logical screen (default 0). */
+  top?: number
+  /** Disposal method (0..3). Defaults to 2 when frame has transparency, else 1. */
+  disposalMethod?: GifDisposalMethod
+  /** Write frame pixels using 4-pass GIF interlacing (default false). */
+  interlaced?: boolean
+}
+
+export interface AnimatedGifEncodeOptions {
+  /** Logical screen width; defaults to max (left + width) across frames. */
+  width?: number
+  /** Logical screen height; defaults to max (top + height) across frames. */
+  height?: number
+  /**
+   * Loop count for NETSCAPE2.0 Application Extension:
+   * - `0`: infinite loop (default)
+   * - `1..65535`: finite repeat count
+   * - `null`: omit NETSCAPE2.0 extension (play once)
+   */
+  loopCount?: number | null
+  /** "per-frame" uses dedicated local color tables; "global" builds one shared palette. */
+  paletteMode?: GifPaletteMode
+  /** Color palette limit (2..256, default 256). */
+  maxColors?: number
+  /** Safety budget limits */
+  maxFrames?: number
+  maxTotalPixels?: number
+  maxOutputBytes?: number
+  signal?: AbortSignal
+  onProgress?: (percent: number) => void
+}
+
+export const GIF_ENCODER_LIMITS = {
+  maxDimension: 0xffff,
+  defaultMaxFrames: 200,
+  defaultMaxTotalPixels: 120_000_000,
+  defaultMaxOutputBytes: 64 * 1024 * 1024,
+} as const
+
 interface IndexedFrame {
   palette: Uint8Array
   pixels: Uint8Array
   transparentIndex?: number
+  tableBits: number
+  minimumCodeSize: number
 }
 
 interface HistogramColor {
@@ -199,8 +250,23 @@ function splitColorBox(box: ColorBox): [ColorBox, ColorBox] {
   ]
 }
 
+const INTERLACE_OFFSETS = [0, 4, 2, 1] as const
+const INTERLACE_STEPS = [8, 8, 4, 2] as const
+
+function tableBitsForEntries(entryCount: number): number {
+  let bits = 0
+  while (bits < 7 && (2 << bits) < entryCount) bits += 1
+  return bits
+}
+
+function assertNotAborted(signal?: AbortSignal): void {
+  if (signal?.aborted) {
+    throw new DOMException("GIF encoding cancelled", "AbortError")
+  }
+}
+
 function quantizeHistogram(colors: HistogramColor[], colorLimit: number): ColorBox[] {
-  if (colors.length === 0) return []
+  if (colors.length === 0 || colorLimit < 1) return []
 
   const boxes = [createColorBox(colors)]
   while (boxes.length < colorLimit) {
@@ -229,8 +295,9 @@ function buildAdaptivePalette(
   palette: Uint8Array,
   pixels: Uint8Array,
   hasTransparency: boolean,
+  maxPaletteEntries = COLOR_TABLE_SIZE,
 ): void {
-  const colorLimit = hasTransparency ? COLOR_TABLE_SIZE - 1 : COLOR_TABLE_SIZE
+  const colorLimit = hasTransparency ? maxPaletteEntries - 1 : maxPaletteEntries
   const boxes = quantizeHistogram(buildHistogram(frame, pixelCount), colorLimit)
   const paletteOffset = hasTransparency ? 1 : 0
   const histogramIndexes = new Uint8Array(HISTOGRAM_SIZE)
@@ -259,7 +326,7 @@ function buildAdaptivePalette(
   }
 }
 
-function buildIndexedFrame(frame: RgbaFrame): IndexedFrame {
+function buildIndexedFrame(frame: RgbaFrame, maxColors = COLOR_TABLE_SIZE, fixedTableBits?: number): IndexedFrame {
   const pixelCount = frame.width * frame.height
   const exactColors = new Map<number, number>()
   let hasTransparency = false
@@ -271,17 +338,20 @@ function buildIndexedFrame(frame: RgbaFrame): IndexedFrame {
       continue
     }
 
-    if (exactColors.size <= COLOR_TABLE_SIZE) {
+    if (exactColors.size <= maxColors) {
       const key = colorKey(frame.data[offset], frame.data[offset + 1], frame.data[offset + 2])
       if (!exactColors.has(key)) exactColors.set(key, exactColors.size)
     }
   }
 
-  const palette = new Uint8Array(COLOR_TABLE_SIZE * 3)
-  const pixels = new Uint8Array(pixelCount)
-  const exactColorLimit = hasTransparency ? COLOR_TABLE_SIZE - 1 : COLOR_TABLE_SIZE
+  const exactColorLimit = hasTransparency ? maxColors - 1 : maxColors
 
   if (exactColors.size <= exactColorLimit) {
+    const neededEntries = Math.max(2, exactColors.size + (hasTransparency ? 1 : 0))
+    const tableBits = fixedTableBits ?? tableBitsForEntries(neededEntries)
+    const tableSize = 2 << tableBits
+    const palette = new Uint8Array(tableSize * 3)
+    const pixels = new Uint8Array(pixelCount)
     const colorIndexes = new Map<number, number>()
     let nextIndex = hasTransparency ? 1 : 0
     for (const key of exactColors.keys()) {
@@ -300,19 +370,205 @@ function buildIndexedFrame(frame: RgbaFrame): IndexedFrame {
       const key = colorKey(frame.data[offset], frame.data[offset + 1], frame.data[offset + 2])
       pixels[pixel] = colorIndexes.get(key) ?? 0
     }
-  } else {
-    buildAdaptivePalette(frame, pixelCount, palette, pixels, hasTransparency)
+
+    return {
+      palette,
+      pixels,
+      transparentIndex: hasTransparency ? 0 : undefined,
+      tableBits,
+      minimumCodeSize: Math.max(2, tableBits + 1),
+    }
   }
+
+  const tableBits = fixedTableBits ?? tableBitsForEntries(maxColors)
+  const tableSize = 2 << tableBits
+  const palette = new Uint8Array(tableSize * 3)
+  const pixels = new Uint8Array(pixelCount)
+  buildAdaptivePalette(frame, pixelCount, palette, pixels, hasTransparency, Math.min(maxColors, tableSize))
 
   return {
     palette,
     pixels,
     transparentIndex: hasTransparency ? 0 : undefined,
+    tableBits,
+    minimumCodeSize: Math.max(2, tableBits + 1),
   }
 }
 
-function encodeLzw(pixels: Uint8Array): Uint8Array {
-  const minimumCodeSize = 8
+function buildGlobalIndexedFrames(
+  frames: readonly AnimatedGifFrameInput[],
+  maxColors: number,
+  signal?: AbortSignal,
+): {
+  globalPalette: Uint8Array
+  tableBits: number
+  minimumCodeSize: number
+  indexedFrames: IndexedFrame[]
+} {
+  const exactColors = new Map<number, number>()
+  let globalHasTransparency = false
+  const frameHasTransparency: boolean[] = []
+
+  for (const frame of frames) {
+    assertNotAborted(signal)
+    const pixelCount = frame.width * frame.height
+    let hasAlpha = false
+    for (let pixel = 0; pixel < pixelCount; pixel += 1) {
+      const offset = pixel * 4
+      if (frame.data[offset + 3] < TRANSPARENCY_THRESHOLD) {
+        hasAlpha = true
+        globalHasTransparency = true
+        continue
+      }
+      if (exactColors.size <= maxColors) {
+        const key = colorKey(frame.data[offset], frame.data[offset + 1], frame.data[offset + 2])
+        if (!exactColors.has(key)) exactColors.set(key, exactColors.size)
+      }
+    }
+    frameHasTransparency.push(hasAlpha)
+  }
+
+  const exactColorLimit = globalHasTransparency ? maxColors - 1 : maxColors
+
+  if (exactColors.size <= exactColorLimit) {
+    const neededEntries = Math.max(2, exactColors.size + (globalHasTransparency ? 1 : 0))
+    const tableBits = tableBitsForEntries(neededEntries)
+    const tableSize = 2 << tableBits
+    const minimumCodeSize = Math.max(2, tableBits + 1)
+    const globalPalette = new Uint8Array(tableSize * 3)
+    const colorIndexes = new Map<number, number>()
+    let nextIndex = globalHasTransparency ? 1 : 0
+
+    for (const key of exactColors.keys()) {
+      colorIndexes.set(key, nextIndex)
+      writePaletteColor(globalPalette, nextIndex, key)
+      nextIndex += 1
+    }
+
+    const indexedFrames = frames.map((frame, frameIndex) => {
+      assertNotAborted(signal)
+      const pixelCount = frame.width * frame.height
+      const pixels = new Uint8Array(pixelCount)
+      const hasAlpha = frameHasTransparency[frameIndex]
+      for (let pixel = 0; pixel < pixelCount; pixel += 1) {
+        const offset = pixel * 4
+        if (hasAlpha && frame.data[offset + 3] < TRANSPARENCY_THRESHOLD) {
+          pixels[pixel] = 0
+          continue
+        }
+        const key = colorKey(frame.data[offset], frame.data[offset + 1], frame.data[offset + 2])
+        pixels[pixel] = colorIndexes.get(key) ?? 0
+      }
+      return {
+        palette: globalPalette,
+        pixels,
+        transparentIndex: hasAlpha ? 0 : undefined,
+        tableBits,
+        minimumCodeSize,
+      }
+    })
+
+    return { globalPalette, tableBits, minimumCodeSize, indexedFrames }
+  }
+
+  const tableBits = tableBitsForEntries(maxColors)
+  const tableSize = 2 << tableBits
+  const minimumCodeSize = Math.max(2, tableBits + 1)
+  const globalPalette = new Uint8Array(tableSize * 3)
+  const counts = new Float64Array(HISTOGRAM_SIZE)
+  const redTotals = new Float64Array(HISTOGRAM_SIZE)
+  const greenTotals = new Float64Array(HISTOGRAM_SIZE)
+  const blueTotals = new Float64Array(HISTOGRAM_SIZE)
+
+  for (const frame of frames) {
+    assertNotAborted(signal)
+    const pixelCount = frame.width * frame.height
+    for (let pixel = 0; pixel < pixelCount; pixel += 1) {
+      const offset = pixel * 4
+      if (frame.data[offset + 3] < TRANSPARENCY_THRESHOLD) continue
+      const red = frame.data[offset]
+      const green = frame.data[offset + 1]
+      const blue = frame.data[offset + 2]
+      const key = histogramKey(red, green, blue)
+      counts[key] += 1
+      redTotals[key] += red
+      greenTotals[key] += green
+      blueTotals[key] += blue
+    }
+  }
+
+  const colors: HistogramColor[] = []
+  for (let key = 0; key < HISTOGRAM_SIZE; key += 1) {
+    const count = counts[key]
+    if (count === 0) continue
+    colors.push({
+      key,
+      count,
+      red: redTotals[key] / count,
+      green: greenTotals[key] / count,
+      blue: blueTotals[key] / count,
+    })
+  }
+
+  const maxPaletteEntries = Math.min(maxColors, tableSize)
+  const colorLimit = globalHasTransparency ? maxPaletteEntries - 1 : maxPaletteEntries
+  const boxes = quantizeHistogram(colors, colorLimit)
+  const paletteOffset = globalHasTransparency ? 1 : 0
+  const histogramIndexes = new Uint8Array(HISTOGRAM_SIZE)
+
+  for (let boxIndex = 0; boxIndex < boxes.length; boxIndex += 1) {
+    const box = boxes[boxIndex]
+    const paletteIndex = paletteOffset + boxIndex
+    const offset = paletteIndex * 3
+    globalPalette[offset] = Math.round(box.redTotal / box.count)
+    globalPalette[offset + 1] = Math.round(box.greenTotal / box.count)
+    globalPalette[offset + 2] = Math.round(box.blueTotal / box.count)
+    for (const color of box.colors) histogramIndexes[color.key] = paletteIndex
+  }
+
+  const indexedFrames = frames.map((frame, frameIndex) => {
+    assertNotAborted(signal)
+    const pixelCount = frame.width * frame.height
+    const pixels = new Uint8Array(pixelCount)
+    const hasAlpha = frameHasTransparency[frameIndex]
+    for (let pixel = 0; pixel < pixelCount; pixel += 1) {
+      const offset = pixel * 4
+      if (hasAlpha && frame.data[offset + 3] < TRANSPARENCY_THRESHOLD) {
+        pixels[pixel] = 0
+        continue
+      }
+      pixels[pixel] = histogramIndexes[histogramKey(
+        frame.data[offset],
+        frame.data[offset + 1],
+        frame.data[offset + 2],
+      )]
+    }
+    return {
+      palette: globalPalette,
+      pixels,
+      transparentIndex: hasAlpha ? 0 : undefined,
+      tableBits,
+      minimumCodeSize,
+    }
+  })
+
+  return { globalPalette, tableBits, minimumCodeSize, indexedFrames }
+}
+
+function interlacePixels(pixels: Uint8Array, width: number, height: number): Uint8Array {
+  const out = new Uint8Array(pixels.length)
+  let destRow = 0
+  for (let pass = 0; pass < 4; pass += 1) {
+    for (let y = INTERLACE_OFFSETS[pass]; y < height; y += INTERLACE_STEPS[pass]) {
+      const srcStart = y * width
+      out.set(pixels.subarray(srcStart, srcStart + width), destRow * width)
+      destRow += 1
+    }
+  }
+  return out
+}
+
+function encodeLzw(pixels: Uint8Array, minimumCodeSize = 8): Uint8Array {
   const clearCode = 1 << minimumCodeSize
   const endCode = clearCode + 1
   const dictionary = new Map<number, number>()
@@ -392,8 +648,8 @@ export function encodeSingleFrameGif(frame: RgbaFrame): Uint8Array {
     throw new Error("INVALID_GIF_PIXEL_DATA")
   }
 
-  const indexed = buildIndexedFrame(frame)
-  const imageData = encodeLzw(indexed.pixels)
+  const indexed = buildIndexedFrame(frame, COLOR_TABLE_SIZE, 7)
+  const imageData = encodeLzw(indexed.pixels, 8)
   const output = new ByteBuffer(6 + 7 + indexed.palette.length + imageData.length)
 
   output.append([0x47, 0x49, 0x46, 0x38, 0x39, 0x61]) // GIF89a
@@ -429,5 +685,232 @@ export function encodeSingleFrameGif(frame: RgbaFrame): Uint8Array {
   output.push(0x00) // Image data terminator
   output.push(0x3b) // GIF trailer
 
+  return output.finish()
+}
+
+function writeImageSubBlocks(output: ByteBuffer, data: Uint8Array): void {
+  for (let offset = 0; offset < data.length; offset += 255) {
+    const block = data.subarray(offset, offset + 255)
+    output.push(block.length)
+    output.append(block)
+  }
+  output.push(0x00) // Block terminator
+}
+
+/**
+ * Encode one or more RGBA frames into a standards-compliant animated GIF89a stream
+ * with optional NETSCAPE2.0 looping, per-frame GCE delays/transparency/disposal,
+ * local or shared Median-Cut palettes, optional interlacing, and safety budgets.
+ */
+export function encodeAnimatedGif(
+  frames: readonly AnimatedGifFrameInput[],
+  options: AnimatedGifEncodeOptions = {},
+): Uint8Array {
+  assertNotAborted(options.signal)
+
+  const maxFrames = options.maxFrames ?? GIF_ENCODER_LIMITS.defaultMaxFrames
+  const maxTotalPixels = options.maxTotalPixels ?? GIF_ENCODER_LIMITS.defaultMaxTotalPixels
+  const maxOutputBytes = options.maxOutputBytes ?? GIF_ENCODER_LIMITS.defaultMaxOutputBytes
+  const paletteMode: GifPaletteMode = options.paletteMode ?? "per-frame"
+  const maxColors = options.maxColors ?? COLOR_TABLE_SIZE
+
+  if (!Array.isArray(frames) || frames.length === 0) {
+    throw new Error("GIF_NO_FRAMES")
+  }
+  if (frames.length > maxFrames) {
+    throw new Error("GIF_FRAME_LIMIT_EXCEEDED")
+  }
+  if (!Number.isInteger(maxColors) || maxColors < 2 || maxColors > COLOR_TABLE_SIZE) {
+    throw new Error("INVALID_GIF_OPTIONS")
+  }
+
+  let loopCount: number | null = options.loopCount === undefined ? 0 : options.loopCount
+  if (loopCount !== null) {
+    if (!Number.isInteger(loopCount) || loopCount < 0 || loopCount > 0xffff) {
+      throw new Error("INVALID_GIF_OPTIONS")
+    }
+  }
+
+  let inferredWidth = 0
+  let inferredHeight = 0
+  let totalPixels = 0
+
+  for (const frame of frames) {
+    const left = frame.left ?? 0
+    const top = frame.top ?? 0
+    if (
+      !Number.isInteger(frame.width) ||
+      !Number.isInteger(frame.height) ||
+      frame.width < 1 ||
+      frame.height < 1 ||
+      frame.width > MAX_GIF_DIMENSION ||
+      frame.height > MAX_GIF_DIMENSION ||
+      !Number.isInteger(left) ||
+      !Number.isInteger(top) ||
+      left < 0 ||
+      top < 0
+    ) {
+      throw new Error("INVALID_GIF_DIMENSIONS")
+    }
+
+    const pixelCount = frame.width * frame.height
+    if (!Number.isSafeInteger(pixelCount) || frame.data.length < pixelCount * 4) {
+      throw new Error("INVALID_GIF_PIXEL_DATA")
+    }
+    totalPixels += pixelCount
+    if (!Number.isSafeInteger(totalPixels) || totalPixels > maxTotalPixels) {
+      throw new Error("GIF_PIXEL_BUDGET_EXCEEDED")
+    }
+
+    if (
+      (frame.delayMs !== undefined && (!Number.isFinite(frame.delayMs) || frame.delayMs < 0)) ||
+      (frame.delayCs !== undefined &&
+        (!Number.isFinite(frame.delayCs) || frame.delayCs < 0 || frame.delayCs > 0xffff))
+    ) {
+      throw new Error("INVALID_GIF_OPTIONS")
+    }
+
+    if (
+      frame.disposalMethod !== undefined &&
+      frame.disposalMethod !== 0 &&
+      frame.disposalMethod !== 1 &&
+      frame.disposalMethod !== 2 &&
+      frame.disposalMethod !== 3
+    ) {
+      throw new Error("INVALID_GIF_OPTIONS")
+    }
+
+    inferredWidth = Math.max(inferredWidth, left + frame.width)
+    inferredHeight = Math.max(inferredHeight, top + frame.height)
+  }
+
+  const logicalWidth = options.width ?? inferredWidth
+  const logicalHeight = options.height ?? inferredHeight
+
+  if (
+    !Number.isInteger(logicalWidth) ||
+    !Number.isInteger(logicalHeight) ||
+    logicalWidth < 1 ||
+    logicalHeight < 1 ||
+    logicalWidth > MAX_GIF_DIMENSION ||
+    logicalHeight > MAX_GIF_DIMENSION
+  ) {
+    throw new Error("INVALID_GIF_DIMENSIONS")
+  }
+
+  for (const frame of frames) {
+    const left = frame.left ?? 0
+    const top = frame.top ?? 0
+    if (left + frame.width > logicalWidth || top + frame.height > logicalHeight) {
+      throw new Error("INVALID_GIF_DIMENSIONS")
+    }
+  }
+
+  const output = new ByteBuffer(Math.max(1024, frames.length * 1024))
+  output.append([0x47, 0x49, 0x46, 0x38, 0x39, 0x61]) // GIF89a
+  writeUint16(output, logicalWidth)
+  writeUint16(output, logicalHeight)
+
+  let globalIndexedFrames: IndexedFrame[] | null = null
+  let firstFrameIndexed: IndexedFrame | null = null
+  let globalTableBits = 7
+
+  if (paletteMode === "global") {
+    const global = buildGlobalIndexedFrames(frames, maxColors, options.signal)
+    globalIndexedFrames = global.indexedFrames
+    globalTableBits = global.tableBits
+    output.push(0x80 | 0x70 | globalTableBits) // Global color table present, 8-bit source resolution
+    output.push(0x00) // Background color index
+    output.push(0x00) // Pixel aspect ratio
+    output.append(global.globalPalette)
+  } else {
+    firstFrameIndexed = buildIndexedFrame(frames[0], maxColors)
+    globalTableBits = firstFrameIndexed.tableBits
+    output.push(0x80 | 0x70 | globalTableBits)
+    output.push(0x00)
+    output.push(0x00)
+    output.append(firstFrameIndexed.palette)
+  }
+
+  if (loopCount !== null) {
+    // Netscape 2.0 Application Extension
+    output.append([
+      0x21, 0xff, 0x0b,
+      0x4e, 0x45, 0x54, 0x53, 0x43, 0x41, 0x50, 0x45, 0x32, 0x2e, 0x30,
+      0x03, 0x01,
+      loopCount & 0xff,
+      (loopCount >>> 8) & 0xff,
+      0x00,
+    ])
+  }
+
+  for (let i = 0; i < frames.length; i += 1) {
+    assertNotAborted(options.signal)
+    const frame = frames[i]
+    const indexed =
+      globalIndexedFrames !== null
+        ? globalIndexedFrames[i]
+        : i === 0 && firstFrameIndexed !== null
+          ? firstFrameIndexed
+          : buildIndexedFrame(frame, maxColors)
+
+    const useLocalPalette = paletteMode === "per-frame" && i > 0
+    const delayCs =
+      frame.delayCs !== undefined
+        ? Math.max(0, Math.min(0xffff, Math.round(frame.delayCs)))
+        : Math.max(0, Math.min(0xffff, Math.round((frame.delayMs ?? 100) / 10)))
+
+    const disposal: GifDisposalMethod =
+      frame.disposalMethod ?? (indexed.transparentIndex !== undefined ? 2 : 1)
+    const gcePacked =
+      ((disposal & 0x07) << 2) | (indexed.transparentIndex !== undefined ? 0x01 : 0x00)
+
+    // Graphic Control Extension
+    output.append([
+      0x21, 0xf9, 0x04,
+      gcePacked,
+      delayCs & 0xff,
+      (delayCs >>> 8) & 0xff,
+      indexed.transparentIndex ?? 0x00,
+      0x00,
+    ])
+
+    const left = frame.left ?? 0
+    const top = frame.top ?? 0
+    const interlaced = Boolean(frame.interlaced)
+
+    // Image Descriptor
+    output.push(0x2c)
+    writeUint16(output, left)
+    writeUint16(output, top)
+    writeUint16(output, frame.width)
+    writeUint16(output, frame.height)
+    const imgPacked =
+      (useLocalPalette ? 0x80 | indexed.tableBits : 0x00) |
+      (interlaced ? 0x40 : 0x00)
+    output.push(imgPacked)
+
+    if (useLocalPalette) {
+      output.append(indexed.palette)
+    }
+
+    const orderedPixels = interlaced
+      ? interlacePixels(indexed.pixels, frame.width, frame.height)
+      : indexed.pixels
+    const compressed = encodeLzw(orderedPixels, indexed.minimumCodeSize)
+    output.push(indexed.minimumCodeSize)
+    writeImageSubBlocks(output, compressed)
+
+    if (output.length + 1 > maxOutputBytes) {
+      throw new Error("GIF_OUTPUT_BUDGET_EXCEEDED")
+    }
+
+    options.onProgress?.(Math.round(((i + 1) / frames.length) * 100))
+  }
+
+  output.push(0x3b) // GIF trailer
+  if (output.length > maxOutputBytes) {
+    throw new Error("GIF_OUTPUT_BUDGET_EXCEEDED")
+  }
   return output.finish()
 }

@@ -17,6 +17,7 @@ import { zhJwt } from "@/lib/translations/zh-namespaces/jwt"
 import { Copy, Check, AlertCircle, CheckCircle, Clock, Key } from "lucide-react"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { SendToMenu } from "@/components/tools/send-to-menu"
 
 interface DecodedJWT {
   header: Record<string, any> | null
@@ -231,6 +232,7 @@ export default function JWTPage() {
           <div className="flex items-center justify-between">
             <Label htmlFor="token">{t("inputLabel")}</Label>
             <div className="flex items-center gap-2">
+              <SendToMenu value={token.trim()} source={t("title")} disabled={!token.trim()} compact />
               <Button variant="ghost" size="sm" onClick={pasteExample}>
                 {t("example")}
               </Button>

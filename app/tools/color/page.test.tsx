@@ -2,9 +2,22 @@ import React from "react"
 import { act, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import ColorPickerPage from "./page"
+import type { ToolTransfer } from "@/lib/tool-transfer"
+
+const colorMocks = vi.hoisted(() => ({
+  incomingCallback: null as ((transfer: ToolTransfer) => void) | null,
+}))
 
 vi.mock("@/hooks/use-translations", () => { const translate = (key: string) => key; return { useTranslations: () => translate } })
 vi.mock("@/lib/clipboard", () => ({ copyTextToClipboard: vi.fn(async () => true) }))
+vi.mock("@/hooks/use-incoming-input", () => ({
+  useIncomingInput: (cb: (transfer: ToolTransfer) => void) => {
+    colorMocks.incomingCallback = cb
+  },
+}))
+vi.mock("@/components/tools/send-to-menu", () => ({
+  SendToMenu: ({ source }: { source: string }) => <button type="button" data-testid={`send-to-${source}`}>{source}</button>,
+}))
 
 describe("color picker formats", () => {
   beforeEach(() => { vi.useFakeTimers() })
@@ -52,5 +65,20 @@ describe("color picker formats", () => {
     expect(screen.getByLabelText("hex")).toHaveValue("#ff0000")
     expect(screen.getByLabelText("rgb")).toHaveValue("rgb(255, 0, 0)")
     expect(screen.queryByText("copiedToClipboard")).not.toBeInTheDocument()
+  })
+
+  it("receives incoming CSS colors via useIncomingInput and exposes SendToMenu", () => {
+    render(<ColorPickerPage />)
+    expect(screen.getByTestId("send-to-color-picker-hex")).toBeInTheDocument()
+
+    act(() => {
+      colorMocks.incomingCallback?.({
+        value: "#2563eb",
+        valueType: "string",
+        source: "color-palette-wcag-brand-color",
+      })
+    })
+    act(() => { vi.advanceTimersByTime(200) })
+    expect(screen.getByLabelText("hex")).toHaveValue("#2563eb")
   })
 })

@@ -124,6 +124,19 @@ const hashCategories: Array<{ name: string; algorithms: HashAlgorithm[] }> = [
     ],
   },
   {
+    name: "BLAKE3",
+    algorithms: [{ id: "blake3", name: "BLAKE3", configurable: false }],
+  },
+  {
+    name: "xxHash",
+    algorithms: [
+      { id: "xxhash32", name: "xxHash32", configurable: false },
+      { id: "xxhash64", name: "xxHash64", configurable: false },
+      { id: "xxhash3", name: "xxHash3", configurable: false },
+      { id: "xxhash128", name: "xxHash128", configurable: false },
+    ],
+  },
+  {
     name: "SM3",
     algorithms: [{ id: "sm3", name: "SM3", configurable: false }],
   },
@@ -140,6 +153,11 @@ const algorithmDescriptions: Record<string, string> = {
   sha3: "sha3Description",
   keccak: "keccakDescription",
   shake: "shakeDescription",
+  blake3: "blake3Description",
+  xxhash32: "xxhashDescription",
+  xxhash64: "xxhashDescription",
+  xxhash3: "xxhash3Description",
+  xxhash128: "xxhash3Description",
 }
 
 

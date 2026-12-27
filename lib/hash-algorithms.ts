@@ -1,5 +1,6 @@
 import { md5, ripemd160, sha1 } from "@noble/hashes/legacy.js"
 import { blake2b, blake2s } from "@noble/hashes/blake2.js"
+import { blake3 } from "@noble/hashes/blake3.js"
 import { sha224, sha256, sha384, sha512, sha512_224, sha512_256 } from "@noble/hashes/sha2.js"
 import {
   keccak_224,
@@ -73,10 +74,11 @@ const SUFFIXED_ALIASES: Record<string, CHash> = {
   "sha512-256": sha512_256,
 }
 
-/** BLAKE2 的摘要长度由 dkLen 决定，单独建工厂。 */
-const BLAKE2_FACTORIES: Record<string, () => { update(b: Uint8Array): unknown; digest(): Uint8Array }> = {
+/** BLAKE2 / BLAKE3 的摘要长度由 dkLen 决定，单独建工厂。 */
+const BLAKE_FACTORIES: Record<string, () => { update(b: Uint8Array): unknown; digest(): Uint8Array }> = {
   blake2s256: () => blake2s.create({ dkLen: 32 }),
   blake2b512: () => blake2b.create({ dkLen: 64 }),
+  blake3: () => blake3.create({ dkLen: 32 }),
 }
 
 const CRC32_TABLE = (() => {
@@ -149,9 +151,9 @@ export async function createIncrementalHasher(
     }
   }
 
-  const blake2 = BLAKE2_FACTORIES[algorithmId]
-  if (blake2) {
-    const instance = blake2()
+  const blake = BLAKE_FACTORIES[algorithmId]
+  if (blake) {
+    const instance = blake()
     return {
       update: (bytes) => {
         instance.update(bytes)
@@ -160,10 +162,25 @@ export async function createIncrementalHasher(
     }
   }
 
-  if (algorithmId === "sm3") {
-    // 只有选到 SM3 时才加载那份 WASM，不进首屏包。
-    const { createSM3 } = await import("hash-wasm")
-    const hasher = await createSM3()
+  if (
+    algorithmId === "sm3" ||
+    algorithmId === "xxhash32" ||
+    algorithmId === "xxhash64" ||
+    algorithmId === "xxhash3" ||
+    algorithmId === "xxhash128"
+  ) {
+    // 只有选到 SM3 / xxHash 时才加载对应 WASM，不进首屏包。
+    const wasm = await import("hash-wasm")
+    const hasher =
+      algorithmId === "sm3"
+        ? await wasm.createSM3()
+        : algorithmId === "xxhash32"
+          ? await wasm.createXXHash32()
+          : algorithmId === "xxhash64"
+            ? await wasm.createXXHash64()
+            : algorithmId === "xxhash3"
+              ? await wasm.createXXHash3()
+              : await wasm.createXXHash128()
     return {
       update: (bytes) => {
         hasher.update(bytes)

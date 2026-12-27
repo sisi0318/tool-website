@@ -4,6 +4,7 @@ import { useState } from "react"
 import { takeInputFiles } from "@/lib/file-input"
 import { FileUp, ShieldCheck } from "lucide-react"
 
+import { SendToMenu } from "@/components/tools/send-to-menu"
 import { UtilityWorkbench, workbenchError, type WorkbenchError } from "@/components/tools/utility-workbench"
 import { Button } from "@/components/ui/button"
 import { useTranslations } from "@/hooks/use-translations"
@@ -72,9 +73,12 @@ export default function CertificatePage() {
       error={error}
       inputPlaceholder={t("placeholder")}
       controls={(
-        <Button type="button" variant="outline" asChild className="min-h-11 gap-2">
-          <label><FileUp className="h-4 w-4" />{t("chooseFile")}<input type="file" className="sr-only" onChange={(event) => { const [file] = takeInputFiles(event); if (file) void loadFile(file) }} /></label>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="outline" asChild className="min-h-11 gap-2">
+            <label><FileUp className="h-4 w-4" />{t("chooseFile")}<input type="file" className="sr-only" onChange={(event) => { const [file] = takeInputFiles(event); if (file) void loadFile(file) }} /></label>
+          </Button>
+          <SendToMenu value={input.trim()} source={`${t("title")} · ${t("inspect")}`} disabled={!input.trim()} />
+        </div>
       )}
       footer={<p className="text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]">{t("privacyNote")}</p>}
     />

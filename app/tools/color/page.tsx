@@ -1,17 +1,21 @@
 "use client"
 
 import { copyTextToClipboard } from "@/lib/clipboard"
-
+import Link from "next/link"
 import type React from "react"
 
 import { useState, useEffect, useRef, useMemo } from "react"
 import { useTranslations } from "@/hooks/use-translations"
+import { useIncomingInput } from "@/hooks/use-incoming-input"
 import { zhColor } from "@/lib/translations/zh-namespaces/color"
 import { parseColorInput, rgbToLch, type ColorInputFormat } from "@/lib/color-conversion"
+import { tryParseColorValue } from "@/lib/color-palette-wcag-tools"
+import { transferText } from "@/lib/tool-transfer"
+import { SendToMenu } from "@/components/tools/send-to-menu"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Check, Copy, X, Settings, ChevronUp, ChevronDown, Palette, Zap, RefreshCw, Eye, Pipette } from "lucide-react"
+import { Check, Copy, X, Settings, ChevronUp, ChevronDown, Palette, Zap, RefreshCw, Eye, Contrast, ArrowRight } from "lucide-react"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { Badge } from "@/components/ui/badge"
 import { Label } from "@/components/ui/label"
@@ -212,6 +216,15 @@ export default function ColorPickerPage() {
   const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   // 用户正在某个格式框里输入时，重算各格式不应把这一框改写成规范写法（光标会跳到末尾）
   const editedFormatRef = useRef<ColorFormat | null>(null)
+
+  useIncomingInput((transfer) => {
+    const raw = transferText(transfer.value)
+    if (!raw) return
+    const parsed = tryParseColorValue(raw)
+    if (!parsed) return
+    editedFormatRef.current = null
+    setColor(parsed.hex)
+  })
 
   // Find the closest named color
   // Pre-compute RGB values for all named colors (only once)
@@ -455,11 +468,22 @@ export default function ColorPickerPage() {
   return (
     <div className="container mx-auto px-4 py-4 max-w-6xl">
       {/* Page title */}
-      <div className="text-center mb-8">
-        <h1 className="text-3xl font-bold text-[var(--md-sys-color-on-surface)] mb-4 flex items-center justify-center gap-2">
+      <div className="text-center mb-8 space-y-3">
+        <h1 className="text-3xl font-bold text-[var(--md-sys-color-on-surface)] flex items-center justify-center gap-2">
           <Palette className="h-8 w-8 text-[var(--md-sys-color-primary)]" />
           {t("title")}
         </h1>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <SendToMenu value={color} source="color-picker-hex" />
+          <Link
+            href="/tools/color-palette-wcag"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-3.5 py-1.5 text-xs font-medium text-[var(--md-sys-color-primary)] transition-colors hover:bg-[var(--md-sys-color-surface-container)]"
+          >
+            <Contrast className="h-3.5 w-3.5" />
+            {t("openWcagTool")}
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
       </div>
 
       {/* Collapsible color settings */}

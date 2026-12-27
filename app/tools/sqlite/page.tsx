@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { BinaryFileResult } from "@/components/tools/binary-file-result"
 import { SendToMenu } from "@/components/tools/send-to-menu"
 import { JsonTreeView } from "@/components/json-tree-view"
+import { useIncomingInput } from "@/hooks/use-incoming-input"
 import { useTranslations } from "@/hooks/use-translations"
 import { zhSqliteTools } from "@/lib/translations/zh-namespaces/sqliteTools"
 import { useObjectUrl } from "@/hooks/use-object-url"
@@ -74,6 +75,14 @@ export default function SqlitePage() {
   const selectObject = async (object: SqliteObject) => { if (!client.current) return; const { id, signal } = start(); try { await readObject(client.current, object, id, signal) } catch (cause) { failure(cause, id, signal) } finally { finish(id) } }
   const run = async () => { if (!client.current) return; const { id, signal } = start(); try { const next = await client.current.query(sql, Number(limit), signal); if (id === version.current) setResult(next) } catch (cause) { failure(cause, id, signal) } finally { finish(id) } }
   const close = () => { cancel(); client.current?.close(); client.current = null; setFile(null); setInfo(null); setSelected(null); setSchema(null); setSql(""); setError(""); clearResult() }
+  useIncomingInput((transfer) => {
+    const payload = transfer.value
+    if (payload instanceof File) {
+      void open(payload)
+    } else if (payload instanceof Blob) {
+      void open(new File([payload], "incoming.sqlite", { type: payload.type || "application/vnd.sqlite3" }))
+    }
+  })
   const objects = useMemo(() => info?.objects.filter((object) => (object.name + " " + object.type).toLowerCase().includes(query.toLowerCase())) ?? [], [info, query])
   const objectPages = Math.max(1, Math.ceil(objects.length / 100)), pages = Math.max(1, Math.ceil((result?.rows.length ?? 0) / 100))
   const outputFile = useMemo(() => result ? new File([exportSqliteResult(result, format)], `sqlite-result.${format}`, { type: format === "csv" ? "text/csv;charset=utf-8" : "application/json" }) : null, [result, format])

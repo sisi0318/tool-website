@@ -1,0 +1,165 @@
+/** 「colorPaletteWcag」的中文文案：只随用到它的页面加载 */
+export const zhColorPaletteWcag = {
+  title: "无障碍色彩对比度与 OKLCH 色阶生成器",
+  subtitle:
+    "精确校验 WCAG 2.1 四档对比度（支持半透明 Alpha 合成）、在 OKLCH 空间一键微调达标、模拟 4 类色觉障碍，并生成感知均匀的 50–950 设计色阶与多格式 Token。",
+  colorPickerCrossLink: "需要单色拾取与 CMYK / HWB 转换？前往颜色选择器",
+
+  tabContrast: "WCAG 对比度与色觉模拟",
+  tabPalette: "OKLCH 50–950 色阶生成",
+
+  // Presets (Tab 1)
+  presetsLabel: "精选预设",
+  preset_matchaCream: "抹茶奶油 (AAA)",
+  preset_mintNeedsFix: "浅绿待修正 (未达 AA)",
+  preset_slateDark: "深空暗色 (AAA)",
+  preset_amberWarning: "琥珀警告 (临界)",
+  preset_glassOverlay: "半透明遮罩 (Alpha)",
+
+  // Presets (Tab 2)
+  brandPresetsLabel: "品牌色示例",
+  brandPreset_matcha: "抹茶绿",
+  brandPreset_cobalt: "钴蓝",
+  brandPreset_terracotta: "陶土橙",
+  brandPreset_indigo: "深靛紫",
+  brandPreset_amber: "琥珀金",
+
+  // Contrast inputs
+  colorInputsTitle: "前景与背景色配置",
+  foregroundLabel: "前景色（文字 / 图标）",
+  backgroundLabel: "背景色（容器 / 表面）",
+  canvasLabel: "底层画布色（用于半透明合成）",
+  canvasWhite: "浅色画布 (#FFF)",
+  canvasDark: "暗色画布 (#0F172A)",
+  swapColors: "互换前背景色",
+  opacityLabel: "不透明度",
+  colorPlaceholder: "支持 #HEX、rgb()、hsl()、oklch()、lch() 或颜色名",
+  alphaCompositedHint: "检测到半透明色值，已按源覆盖公式合成为实际可见色：{fg} 叠于 {bg}",
+  effectiveColorLabel: "合成后实际色",
+  pickColorAria: "打开系统取色器",
+  copyColor: "复制色值",
+  copied: "已复制",
+
+  // Gamut badges
+  gamutSrgb: "sRGB 色域内",
+  gamutP3: "Display-P3 广色域（已感知映射至 sRGB）",
+  gamutOut: "超出 P3 色域（已感知映射至 sRGB）",
+
+  // Scoreboard
+  scoreboardTitle: "WCAG 2.1 对比度评估",
+  contrastRatioLabel: "可见对比度",
+  luminanceReadout: "相对亮度：前景 {fg} · 背景 {bg}",
+  grade_AAA: "AAA 卓越",
+  grade_AA: "AA 达标",
+  grade_AALarge: "仅大字 / UI 达标",
+  grade_Fail: "未达标",
+  statusPass: "通过",
+  statusFail: "未通过",
+  levelAaNormal: "AA 正文文字",
+  levelAaNormalDesc: "普通字号正文 ≥ 4.5:1",
+  levelAaLarge: "AA 大号文字 / UI 组件",
+  levelAaLargeDesc: "≥ 18pt / 14pt 粗体或图标边框 ≥ 3.0:1",
+  levelAaaNormal: "AAA 正文文字",
+  levelAaaNormalDesc: "增强可读性正文 ≥ 7.0:1",
+  levelAaaLarge: "AAA 大号文字",
+  levelAaaLargeDesc: "增强大号标题 ≥ 4.5:1",
+
+  // Live preview
+  livePreviewTitle: "真实排版与 UI 组件预览",
+  previewHeading: "清晰易读的界面层次，从合理对比度开始",
+  previewBody:
+    "在设计系统落地阶段，保持正文对比度不低于 4.5:1 能显著降低弱视与强光环境下的阅读疲劳。",
+  previewCaption: "辅助说明文字 13px · 建议同样保持 ≥ 4.5:1",
+  previewPrimaryBtn: "主要操作按钮",
+  previewOutlineBtn: "次要描边按钮",
+  previewInputPlaceholder: "输入框边框与占位文本示例",
+
+  // OKLCH Auto-fix
+  autoFixTitle: "OKLCH 感知均匀「一键微调达标」",
+  autoFixSubtitle: "锁定原色相（Hue），仅在 OKLCH 明度轴二分搜索最小幅度改动并映射至合法 sRGB。",
+  autoFixAllPass: "当前配色已达到最高 AAA（≥ 7.0:1）无障碍标准，无需微调。",
+  autoFixTargetAa: "达标 AA（≥ 4.5:1）方案",
+  autoFixTargetAaa: "升级 AAA（≥ 7.0:1）方案",
+  autoFixAdjustFg: "微调前景色",
+  autoFixAdjustBg: "微调背景色",
+  autoFixDarker: "变暗",
+  autoFixLighter: "变亮",
+  autoFixRecommended: "最小改动",
+  autoFixDeltaL: "明度变化 ΔL {delta}",
+  autoFixApply: "一键应用",
+  autoFixAppliedToast: "已应用微调后的{target}：{color}",
+  autoFixTargetNameFg: "前景色",
+  autoFixTargetNameBg: "背景色",
+  autoFixUnreachable: "当前不透明度或背景亮度下无法仅凭单色明度调整达到此阈值，建议提高不透明度或同时调整背景色。",
+
+  // CVD simulation
+  cvdTitle: "色觉障碍（CVD）实时模拟预览",
+  cvdSubtitle: "基于线性 RGB 变换矩阵（Viénot / Brettel 矩阵与 Rec.709 亮度）模拟四种色觉视角。",
+  cvd_protanopia: "红色盲 (Protanopia)",
+  cvd_protanopiaDesc: "L 视锥细胞缺失，红绿偏黄褐",
+  cvd_deuteranopia: "绿色盲 (Deuteranopia)",
+  cvd_deuteranopiaDesc: "M 视锥细胞缺失，最常见色盲类型",
+  cvd_tritanopia: "蓝色盲 (Tritanopia)",
+  cvd_tritanopiaDesc: "S 视锥细胞缺失，蓝黄趋近青粉",
+  cvd_achromatopsia: "全色盲 (Achromatopsia)",
+  cvd_achromatopsiaDesc: "仅保留明暗灰度对比信息",
+  cvdSampleText: "Aa 示例文字 123",
+
+  // Tab 2: Palette Generator
+  brandConfigTitle: "品牌主色与 OKLCH 精调",
+  brandColorLabel: "品牌主色",
+  tokenNameLabel: "色系名称（Token 前缀）",
+  tokenNamePlaceholder: "例如 brand、matcha、ocean",
+  sanitizedNamePreview: "安全标识：{name}",
+  oklchSlidersTitle: "OKLCH 感知空间滑块",
+  sliderLightness: "明度 (L)",
+  sliderChroma: "彩度 (C)",
+  sliderHue: "色相 (H)",
+  anchorInputLabel: "锚定输入主色到最接近阶位",
+  anchorInputDesc: "锁定最接近明度的阶位以完整保留原始品牌 HEX（当前锚定：{stop}）",
+  anchorInputOffDesc: "关闭后按标准感知等距明度曲线生成全部 11 级",
+  chromaRetentionLabel: "彩度保持曲线",
+
+  // Swatch grid
+  scaleTitle: "OKLCH 50–950 感知均匀色阶",
+  scaleHint: "全部 11 级均严格单调明度并安全映射至 sRGB 色域；点击色卡复制 HEX，或一键送去 Tab 1 验证对比度。",
+  anchoredBadge: "主色锚点",
+  vsWhite: "白底",
+  vsBlack: "黑底",
+  copyHex: "复制 HEX",
+  copyOklch: "复制 OKLCH",
+  sendToContrast: "对比度验证",
+  sentToContrastToast: "已将色阶 {stop}（{hex}）载入对比度校验",
+
+  // Pairings matrix
+  matrixTitle: "无障碍配对矩阵（Accessible Pairings）",
+  matrixSubtitle: "行表示背景色阶，列表示前景色阶；点击任意达标单元格可直接送入 Tab 1 深入校验。",
+  matrixFilterAll: "全部组合",
+  matrixFilterAa: "仅看 AA (≥4.5)",
+  matrixFilterAaa: "仅看 AAA (≥7.0)",
+  matrixStatAaa: "AAA 组合：{count}",
+  matrixStatAa: "AA 组合：{count}",
+  matrixStatLarge: "大字 / UI：{count}",
+  matrixCornerLabel: "底 \\ 字",
+  matrixLoadedToast: "已载入配对：字 {fg} / 底 {bg}",
+
+  // Exports
+  exportTitle: "设计系统 Token 与色卡导出",
+  exportFormatTw4: "Tailwind v4",
+  exportFormatTw3: "Tailwind v3",
+  exportFormatCss: "CSS 变量",
+  exportFormatJson: "Design Tokens JSON",
+  exportFormatSvg: "矢量 SVG 色卡",
+  cssValueFormatLabel: "CSS 色值格式",
+  copyCode: "复制代码",
+  downloadFile: "下载文件",
+  codeCopiedToast: "已复制导出代码",
+  fileDownloadedToast: "已下载 {filename}",
+
+  // Errors & incoming handoff
+  error_emptyInput: "请输入颜色值（支持 HEX、rgb()、hsl()、oklch()、lch() 或 CSS 颜色名）。",
+  error_invalidColor: "无法解析该颜色格式，请检查拼写（示例：#1b6b3a、rgba(15, 23, 42, 0.7)、oklch(0.62 0.18 150)）。",
+  error_invalidCanvasColor: "底层画布色格式无效，请输入合法的 CSS 颜色值。",
+  incomingColorApplied: "已载入传入颜色：{color}",
+  incomingColorInvalid: "传入的文本不是可识别的 CSS 颜色值，未覆盖当前配色。",
+}

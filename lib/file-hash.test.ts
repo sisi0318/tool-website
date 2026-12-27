@@ -39,4 +39,26 @@ describe("file hashing", () => {
     const digests = await hashFile(request(), {}, () => { throw new ReferenceError("Worker is not defined") })
     expect(digests[0]).toBe(await hashBytes(bytes, "md5", undefined, "hex"))
   })
+
+  it("streams multi-chunk files for blake3 and xxHash variants", async () => {
+    const digests = await digestFileChunks({
+      file: new Blob([bytes]),
+      algorithms: [
+        { algorithm: "blake3" },
+        { algorithm: "xxhash32" },
+        { algorithm: "xxhash64" },
+        { algorithm: "xxhash3" },
+        { algorithm: "xxhash128" },
+      ],
+      fallbackSize: 256,
+      outputFormat: "hex",
+    })
+    expect(digests).toEqual([
+      await hashBytes(bytes, "blake3", undefined, "hex"),
+      await hashBytes(bytes, "xxhash32", undefined, "hex"),
+      await hashBytes(bytes, "xxhash64", undefined, "hex"),
+      await hashBytes(bytes, "xxhash3", undefined, "hex"),
+      await hashBytes(bytes, "xxhash128", undefined, "hex"),
+    ])
+  })
 })

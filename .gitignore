@@ -26,6 +26,11 @@ public/fallback-*.js
 public/pdfjs/
 public/vtracer/
 public/ocr/
+public/qpdf/
+public/duckdb/
+public/libarchive/
+public/font-subsetter/
+public/jq/
 tmp/pdfs/
 # Playwright
 test-results/

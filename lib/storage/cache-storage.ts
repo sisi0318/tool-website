@@ -1,5 +1,5 @@
 const QUERY_CACHES = new Set(["cross-origin", "apis"])
-const RESOURCE_CACHES = new Set(["start-url", "google-fonts-stylesheets", "google-fonts-webfonts", "next-data", "next-image", "next-static-js-assets", "pages", "pages-rsc", "pages-rsc-prefetch", "static-audio-assets", "static-data-assets", "static-font-assets", "static-image-assets", "static-js-assets", "static-style-assets", "static-video-assets", "ocr-public-models", "image-vectorizer-assets", "pdf-viewer-assets"])
+const RESOURCE_CACHES = new Set(["start-url", "google-fonts-stylesheets", "google-fonts-webfonts", "next-data", "next-image", "next-static-js-assets", "pages", "pages-rsc", "pages-rsc-prefetch", "static-audio-assets", "static-data-assets", "static-font-assets", "static-image-assets", "static-js-assets", "static-style-assets", "static-video-assets", "ocr-public-models", "image-vectorizer-assets", "pdf-viewer-assets", "qpdf-security-assets", "duckdb-wasm-assets", "libarchive-extractor-assets", "font-subsetter-assets", "jq-wasm-assets"])
 export interface AppCacheUsage { name: string; entries: number; queryData: boolean }
 export function isOwnedAppCache(name: string) { return QUERY_CACHES.has(name) || RESOURCE_CACHES.has(name) || name.startsWith("workbox-precache-v2-") }
 export async function readAppCacheUsage(): Promise<AppCacheUsage[]> {

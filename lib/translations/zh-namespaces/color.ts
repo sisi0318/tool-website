@@ -23,4 +23,5 @@ export const zhColor = {
   invalidFormat: "无法识别的 {format} 值",
   clearValue: "清空",
   copiedToClipboard: "已复制到剪贴板",
+  openWcagTool: "去测 WCAG 对比度与 OKLCH 色阶",
 }

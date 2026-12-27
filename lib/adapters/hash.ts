@@ -10,6 +10,8 @@ const CATEGORIES = [
   { label: "SHA-3", value: "sha3" },
   { label: "RIPEMD-160", value: "ripemd" },
   { label: "BLAKE2", value: "blake2" },
+  { label: "BLAKE3", value: "blake3" },
+  { label: "xxHash", value: "xxhash" },
   { label: "SM3", value: "sm3" },
   { label: "CRC32", value: "crc" },
 ]
@@ -41,6 +43,13 @@ const ALGORITHM_MAP: Record<string, Array<{ label: string; value: string }>> = {
   blake2: [
     { label: "BLAKE2s-256", value: "blake2s256" },
     { label: "BLAKE2b-512", value: "blake2b512" },
+  ],
+  blake3: [{ label: "BLAKE3", value: "blake3" }],
+  xxhash: [
+    { label: "xxHash32", value: "xxhash32" },
+    { label: "xxHash64", value: "xxhash64" },
+    { label: "xxHash3", value: "xxhash3" },
+    { label: "xxHash128", value: "xxhash128" },
   ],
   sm3: [{ label: "SM3", value: "sm3" }],
   crc: [{ label: "CRC32", value: "crc32" }],
