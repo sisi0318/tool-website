@@ -22,7 +22,6 @@ const SHARE_DESCRIPTION = `${TOOL_CATALOG.length} 个开发、文本、图片与
  */
 const roboto = Roboto({
   subsets: ["latin"],
-  weight: ["300", "400", "500", "700"],
   variable: "--font-roboto",
   display: "swap",
 })
