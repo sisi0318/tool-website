@@ -4,9 +4,12 @@ import { copyTextToClipboard as writeClipboardText } from "@/lib/clipboard"
 
 import type React from "react"
 import { useState, useCallback, useEffect, useRef } from "react"
+import { IdToolkitPanel } from "@/components/tools/id-toolkit-panel"
+import { useToolRuntimeParams } from "@/components/tool-runtime-params"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import { useTranslations } from "@/hooks/use-translations"
@@ -19,7 +22,30 @@ import { generateUuidV1, generateUuidV4 } from "@/lib/uuid-tools"
 // 空 UUID
 const NIL_UUID = "00000000-0000-0000-0000-000000000000"
 
-export default function UUIDPage() {
+type UuidPageMode = "classic" | "toolkit"
+
+function isToolkitFeature(feature?: string): boolean {
+  const normalized = feature?.toLowerCase().trim()
+  if (!normalized) return false
+  return (
+    normalized.includes("ulid") ||
+    normalized.includes("nano") ||
+    normalized.includes("snowflake") ||
+    normalized.includes("decode") ||
+    normalized.includes("inspect") ||
+    normalized.includes("v7") ||
+    normalized.includes("v6") ||
+    normalized.includes("v5") ||
+    normalized.includes("v3") ||
+    normalized.includes("toolkit") ||
+    normalized.includes("distributed") ||
+    normalized.includes("雪花") ||
+    normalized.includes("解析") ||
+    normalized.includes("反解")
+  )
+}
+
+function ClassicUuidView() {
   const t = useTranslations("uuid", zhUuid)
 
   const [version, setVersion] = useState<"v4" | "v1" | "nil">("v4")
@@ -123,9 +149,7 @@ export default function UUIDPage() {
   }
 
   return (
-    <div className="container mx-auto px-4 py-4 max-w-3xl">
-      <h2 className="text-2xl font-bold text-center mb-6">{t("title")}</h2>
-
+    <div className="mx-auto max-w-3xl">
       <div className="space-y-6">
         {/* UUID 版本选择 */}
         <div className="space-y-3">
@@ -165,6 +189,7 @@ export default function UUIDPage() {
             min={1}
             max={100}
             value={count}
+            data-primary-input="true"
             onChange={handleCountChange}
             className="w-32"
           />
@@ -324,6 +349,45 @@ export default function UUIDPage() {
           </div>
         )}
       </div>
+    </div>
+  )
+}
+
+export default function UUIDPage() {
+  const t = useTranslations("uuid", zhUuid)
+  const runtimeParams = useToolRuntimeParams()
+  const [pageMode, setPageMode] = useState<UuidPageMode>(() =>
+    isToolkitFeature(runtimeParams?.feature) ? "toolkit" : "classic",
+  )
+
+  useEffect(() => {
+    const raw = runtimeParams?.feature?.toLowerCase().trim()
+    if (!raw) return
+    if (isToolkitFeature(raw)) {
+      setPageMode("toolkit")
+    } else if (raw === "classic" || raw === "v1" || raw === "nil") {
+      setPageMode("classic")
+    }
+  }, [runtimeParams?.feature])
+
+  return (
+    <div className="container mx-auto max-w-6xl space-y-6 px-4 py-4 sm:py-6">
+      <div className="flex flex-col items-center gap-4 text-center">
+        <h1 className="text-2xl font-bold tracking-tight text-[var(--md-sys-color-on-surface)] sm:text-3xl">
+          {t("title")}
+        </h1>
+        <SegmentedControl
+          value={pageMode}
+          onValueChange={(value) => setPageMode(value as UuidPageMode)}
+          aria-label={t("title")}
+          className="grid w-full max-w-md grid-cols-2"
+        >
+          <SegmentedControlItem value="classic">{t("modeClassic")}</SegmentedControlItem>
+          <SegmentedControlItem value="toolkit">{t("modeToolkit")}</SegmentedControlItem>
+        </SegmentedControl>
+      </div>
+
+      {pageMode === "classic" ? <ClassicUuidView /> : <IdToolkitPanel embedded />}
     </div>
   )
 }

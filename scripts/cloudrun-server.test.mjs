@@ -70,15 +70,15 @@ describe("Cloud Run precompress & HTTP/1.1 + h2c proxy server", () => {
   beforeAll(async () => {
     tmpDir = await mkdtemp(path.join(os.tmpdir(), "cloudrun-test-"))
     publicDir = path.join(tmpDir, "public")
-    const duckdbDir = path.join(publicDir, "duckdb", "1.32.0")
-    await mkdir(duckdbDir, { recursive: true })
+    const qpdfDir = path.join(publicDir, "qpdf", "0.3.1")
+    await mkdir(qpdfDir, { recursive: true })
 
     // Highly compressible synthetic WASM payload (> 256 KB)
     sampleWasm = Buffer.concat([
       Buffer.from([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]),
-      Buffer.from("DUCKDB_TEST_SEGMENT_".repeat(16000)),
+      Buffer.from("QPDF_TEST_SEGMENT_".repeat(16000)),
     ])
-    await writeFile(path.join(duckdbDir, "duckdb-eh.wasm"), sampleWasm)
+    await writeFile(path.join(qpdfDir, "qpdf.wasm"), sampleWasm)
 
     await precompressHeavyAssets({ publicDir, minBytes: 1024, quiet: true })
 
@@ -119,7 +119,7 @@ describe("Cloud Run precompress & HTTP/1.1 + h2c proxy server", () => {
   })
 
   it("serves precompressed Brotli and Gzip WASM with immutable caching, ETag 304, and security headers", async () => {
-    const brRes = await http1Request(proxyPort, "/duckdb/1.32.0/duckdb-eh.wasm", {
+    const brRes = await http1Request(proxyPort, "/qpdf/0.3.1/qpdf.wasm", {
       "accept-encoding": "gzip, deflate, br",
     })
     expect(brRes.status).toBe(200)
@@ -130,14 +130,14 @@ describe("Cloud Run precompress & HTTP/1.1 + h2c proxy server", () => {
     expect(brRes.body.byteLength).toBeLessThan(sampleWasm.byteLength / 10)
     expect(brotliDecompressSync(brRes.body)).toEqual(sampleWasm)
 
-    const notModified = await http1Request(proxyPort, "/duckdb/1.32.0/duckdb-eh.wasm", {
+    const notModified = await http1Request(proxyPort, "/qpdf/0.3.1/qpdf.wasm", {
       "accept-encoding": "br",
       "if-none-match": brRes.headers.etag,
     })
     expect(notModified.status).toBe(304)
     expect(notModified.body.byteLength).toBe(0)
 
-    const gzRes = await http1Request(proxyPort, "/duckdb/1.32.0/duckdb-eh.wasm", {
+    const gzRes = await http1Request(proxyPort, "/qpdf/0.3.1/qpdf.wasm", {
       "accept-encoding": "gzip",
     })
     expect(gzRes.status).toBe(200)
@@ -146,7 +146,7 @@ describe("Cloud Run precompress & HTTP/1.1 + h2c proxy server", () => {
   })
 
   it("supports end-to-end HTTP/2 (h2c) for both WASM assets and proxied Next.js API routes", async () => {
-    const wasmRes = await http2Request(proxyPort, "/duckdb/1.32.0/duckdb-eh.wasm", {
+    const wasmRes = await http2Request(proxyPort, "/qpdf/0.3.1/qpdf.wasm", {
       "accept-encoding": "br",
     })
     expect(wasmRes.status).toBe(200)
@@ -163,10 +163,10 @@ describe("Cloud Run precompress & HTTP/1.1 + h2c proxy server", () => {
   })
 
   it("blocks path traversal and direct requests to .br/.gz sidecars", async () => {
-    const traversal = await http1Request(proxyPort, "/duckdb/%2e%2e/%2e%2e/package.json")
+    const traversal = await http1Request(proxyPort, "/qpdf/%2e%2e/%2e%2e/package.json")
     expect(traversal.status).toBe(400)
 
-    const sidecar = await http1Request(proxyPort, "/duckdb/1.32.0/duckdb-eh.wasm.br")
+    const sidecar = await http1Request(proxyPort, "/qpdf/0.3.1/qpdf.wasm.br")
     expect(sidecar.status).toBe(400)
   })
 })

@@ -124,7 +124,7 @@ function formatCostSummary(parsed: ParsedPasswordHash): string {
   }
 }
 
-export default function PasswordHashPage() {
+export function PasswordHashPanel({ embedded = false }: { embedded?: boolean }) {
   const t = useTranslations("passwordHash", zhPasswordHash)
   const runtimeParams = useToolRuntimeParams()
   const isToolActive = useToolActivity()
@@ -588,30 +588,45 @@ export default function PasswordHashPage() {
   }, [deriveResult, t])
 
   return (
-    <div className="mx-auto max-w-7xl px-1 py-2 sm:px-3">
-      <section className="mb-4 flex flex-wrap items-start justify-between gap-3 sm:mb-6">
-        <div className="flex items-start gap-3">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] sm:h-12 sm:w-12">
-            <Fingerprint className="h-6 w-6" />
-          </span>
-          <div className="min-w-0">
-            <h1 className="text-xl font-bold tracking-tight text-[var(--md-sys-color-on-surface)] sm:text-3xl">
-              {t("title")}
-            </h1>
-            <p className="mt-1 text-sm leading-6 text-[var(--md-sys-color-on-surface-variant)] sm:text-base">
-              {t("description")}
-            </p>
-          </div>
+    <div className={embedded ? "space-y-4" : "mx-auto max-w-7xl px-1 py-2 sm:px-3"}>
+      {embedded ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="max-w-3xl text-sm text-[var(--md-sys-color-on-surface-variant)]">
+            {t("description")}
+          </p>
+          <Badge
+            variant="secondary"
+            className="gap-1.5 rounded-full bg-[var(--md-sys-color-secondary-container)] px-3 py-1 text-xs font-medium text-[var(--md-sys-color-on-secondary-container)]"
+          >
+            <ShieldCheck className="h-3.5 w-3.5" />
+            {t("localPrivacyBadge")}
+          </Badge>
         </div>
+      ) : (
+        <section className="mb-4 flex flex-wrap items-start justify-between gap-3 sm:mb-6">
+          <div className="flex items-start gap-3">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] sm:h-12 sm:w-12">
+              <Fingerprint className="h-6 w-6" />
+            </span>
+            <div className="min-w-0">
+              <h1 className="text-xl font-bold tracking-tight text-[var(--md-sys-color-on-surface)] sm:text-3xl">
+                {t("title")}
+              </h1>
+              <p className="mt-1 text-sm leading-6 text-[var(--md-sys-color-on-surface-variant)] sm:text-base">
+                {t("description")}
+              </p>
+            </div>
+          </div>
 
-        <Badge
-          variant="secondary"
-          className="gap-1.5 rounded-full bg-[var(--md-sys-color-secondary-container)] px-3 py-1 text-xs font-medium text-[var(--md-sys-color-on-secondary-container)]"
-        >
-          <ShieldCheck className="h-3.5 w-3.5" />
-          {t("localPrivacyBadge")}
-        </Badge>
-      </section>
+          <Badge
+            variant="secondary"
+            className="gap-1.5 rounded-full bg-[var(--md-sys-color-secondary-container)] px-3 py-1 text-xs font-medium text-[var(--md-sys-color-on-secondary-container)]"
+          >
+            <ShieldCheck className="h-3.5 w-3.5" />
+            {t("localPrivacyBadge")}
+          </Badge>
+        </section>
+      )}
 
       <Tabs
         value={activeTab}

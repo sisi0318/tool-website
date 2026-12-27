@@ -73,7 +73,7 @@ const nextConfig = {
         headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
       },
       {
-        source: '/(duckdb|qpdf|libarchive|font-subsetter|jq|pdfjs|vtracer)/:version/:path*',
+        source: '/(qpdf|libarchive|font-subsetter|jq|pdfjs|vtracer)/:version/:path*',
         headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
       },
       {
@@ -96,7 +96,7 @@ const withPWA = withPWAInit({
     document: '/~offline',
   },
   // 社交卡片图只有分享时的爬虫会取,不该进预缓存。
-  publicExcludes: ['!og.png', '!pdfjs/**/*', '!vtracer/**/*', '!ocr/**/*', '!qpdf/**/*', '!duckdb/**/*', '!libarchive/**/*', '!font-subsetter/**/*', '!jq/**/*'],
+  publicExcludes: ['!og.png', '!pdfjs/**/*', '!vtracer/**/*', '!ocr/**/*', '!qpdf/**/*', '!libarchive/**/*', '!font-subsetter/**/*', '!jq/**/*'],
   // 保留框架自带的静态资源缓存规则,只是把下面这条排在前面。
   extendDefaultRuntimeCaching: true,
   workboxOptions: {
@@ -120,11 +120,6 @@ const withPWA = withPWAInit({
         urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/qpdf/'),
         handler: 'CacheFirst',
         options: { cacheName: 'qpdf-security-assets', expiration: { maxEntries: 8, maxAgeSeconds: 31536000 } },
-      },
-      {
-        urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/duckdb/'),
-        handler: 'CacheFirst',
-        options: { cacheName: 'duckdb-wasm-assets', expiration: { maxEntries: 8, maxAgeSeconds: 31536000 } },
       },
       {
         urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/libarchive/'),

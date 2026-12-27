@@ -1,6 +1,6 @@
 export const enRealtimeStreamTesterToolMeta = {
-  name: "WebSocket & AI SSE Stream Tester",
-  description: "Debug live OpenAI/Anthropic/Gemini/Ollama SSE streams with TTFT metrics, WebSocket frames, and offline SSE log playback",
+  name: "WebSocket & AI SSE",
+  description: "Debug WebSocket frames and LLM SSE streams with TTFT metrics and offline log replay",
 } as const
 
 export const enRealtimeStreamTester = {

@@ -118,7 +118,7 @@ const RFC_8998_SM4_PLAINTEXT =
   "eeeeeeeeeeeeeeeeaaaaaaaaaaaaaaaa"
 const RFC_8998_SM4_AAD = "feedfacedeadbeeffeedfacedeadbeefabaddad2"
 
-export default function GmCryptoPage() {
+export function GmCryptoPanel({ embedded = false }: { embedded?: boolean }) {
   const t = useTranslations("gmCrypto", zhGmCrypto)
   const runtimeParams = useToolRuntimeParams()
   const workspace = useWorkspace()
@@ -780,44 +780,72 @@ export default function GmCryptoPage() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-1 py-2 sm:px-3">
+    <div className={embedded ? "space-y-4" : "mx-auto max-w-7xl px-1 py-2 sm:px-3"}>
       {/* Header */}
-      <section className="mb-4 flex flex-wrap items-start justify-between gap-3 sm:mb-6">
-        <div className="flex items-start gap-3">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] sm:h-12 sm:w-12">
-            <ShieldCheck className="h-6 w-6" />
-          </span>
-          <div className="min-w-0">
-            <h1 className="text-xl font-bold tracking-tight text-[var(--md-sys-color-on-surface)] sm:text-3xl">
-              {t("title")}
-            </h1>
-            <p className="mt-1 text-sm leading-6 text-[var(--md-sys-color-on-surface-variant)] sm:text-base">
-              {t("description")}
-            </p>
+      {embedded ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="max-w-3xl text-sm text-[var(--md-sys-color-on-surface-variant)]">
+            {t("description")}
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge
+              variant="secondary"
+              className="gap-1.5 rounded-full bg-[var(--md-sys-color-secondary-container)] px-3 py-1 text-xs font-medium text-[var(--md-sys-color-on-secondary-container)]"
+            >
+              <ShieldCheck className="h-3.5 w-3.5" />
+              {t("localPrivacyBadge")}
+            </Badge>
+
+            <Link
+              href="/tools/hash?feature=SM3"
+              onClick={handleOpenSm3Link}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-tertiary-container)] px-3 py-1 text-xs font-medium text-[var(--md-sys-color-on-tertiary-container)] transition-opacity hover:opacity-90"
+              title={t("sm3SuiteHint")}
+            >
+              <Hash className="h-3.5 w-3.5" />
+              <span>{t("openSm3Tool")}</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
           </div>
         </div>
+      ) : (
+        <section className="mb-4 flex flex-wrap items-start justify-between gap-3 sm:mb-6">
+          <div className="flex items-start gap-3">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] sm:h-12 sm:w-12">
+              <ShieldCheck className="h-6 w-6" />
+            </span>
+            <div className="min-w-0">
+              <h1 className="text-xl font-bold tracking-tight text-[var(--md-sys-color-on-surface)] sm:text-3xl">
+                {t("title")}
+              </h1>
+              <p className="mt-1 text-sm leading-6 text-[var(--md-sys-color-on-surface-variant)] sm:text-base">
+                {t("description")}
+              </p>
+            </div>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge
-            variant="secondary"
-            className="gap-1.5 rounded-full bg-[var(--md-sys-color-secondary-container)] px-3 py-1 text-xs font-medium text-[var(--md-sys-color-on-secondary-container)]"
-          >
-            <ShieldCheck className="h-3.5 w-3.5" />
-            {t("localPrivacyBadge")}
-          </Badge>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge
+              variant="secondary"
+              className="gap-1.5 rounded-full bg-[var(--md-sys-color-secondary-container)] px-3 py-1 text-xs font-medium text-[var(--md-sys-color-on-secondary-container)]"
+            >
+              <ShieldCheck className="h-3.5 w-3.5" />
+              {t("localPrivacyBadge")}
+            </Badge>
 
-          <Link
-            href="/tools/hash?feature=SM3"
-            onClick={handleOpenSm3Link}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-tertiary-container)] px-3 py-1 text-xs font-medium text-[var(--md-sys-color-on-tertiary-container)] transition-opacity hover:opacity-90"
-            title={t("sm3SuiteHint")}
-          >
-            <Hash className="h-3.5 w-3.5" />
-            <span>{t("openSm3Tool")}</span>
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
-        </div>
-      </section>
+            <Link
+              href="/tools/hash?feature=SM3"
+              onClick={handleOpenSm3Link}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-tertiary-container)] px-3 py-1 text-xs font-medium text-[var(--md-sys-color-on-tertiary-container)] transition-opacity hover:opacity-90"
+              title={t("sm3SuiteHint")}
+            >
+              <Hash className="h-3.5 w-3.5" />
+              <span>{t("openSm3Tool")}</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        </section>
+      )}
 
       {/* Main 4-Tab Workspace */}
       <Tabs

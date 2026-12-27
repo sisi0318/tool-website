@@ -1,7 +1,7 @@
 export const enJsonQueryToolMeta = {
-  name: "JSON Query Sandbox (jq / JSONata / JSONPath)",
+  name: "JSON Query (jq / Path)",
   description:
-    "Run native C jq 1.8.2 WASM pipelines, JSONata aggregation & reshaping, and eval-free JSONPath filtering locally in a timeout-guarded Web Worker",
+    "Filter and reshape JSON locally with jq, JSONata, and eval-free JSONPath",
 } as const
 
 export const enJsonQuery = {

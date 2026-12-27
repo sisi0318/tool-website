@@ -21,12 +21,10 @@ import {
   HardDrive,
   Layers,
   Loader2,
-  Play,
   RefreshCw,
   Search,
   ShieldCheck,
   Sparkles,
-  Square,
   Table2,
   Trash2,
   Upload,
@@ -48,7 +46,6 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Progress } from "@/components/ui/progress"
 import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
@@ -56,19 +53,16 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { useIncomingInput } from "@/hooks/use-incoming-input"
 import { useObjectUrl } from "@/hooks/use-object-url"
+import { useOpenInTool } from "@/hooks/use-open-in-tool"
 import { usePasteFiles } from "@/hooks/use-paste-files"
 import { useToast } from "@/hooks/use-toast"
 import { useTranslations } from "@/hooks/use-translations"
 import { copyTextToClipboard } from "@/lib/clipboard"
 import {
   createSampleParquetFile,
-  DuckDbWorkbenchSession,
   exportParquetWindowToFormat,
   inspectDatasetFile,
   readParquetRowWindow,
-  type DuckDbBundleInfo,
-  type DuckDbInitProgress,
-  type DuckDbQueryResult,
   type LoadedDatasetSession,
   type ParquetExportArtifact,
 } from "@/lib/parquet-sql-workbench-client"
@@ -78,15 +72,12 @@ import {
   filterAndSortRows,
   formatByteSize,
   formatCellValue,
-  getDuckDbSqlTemplates,
   PARQUET_WORKBENCH_LIMITS,
   ParquetWorkbenchError,
   parseExportRowRange,
   parseTabularTextInput,
   SAMPLE_CSV_FOR_PARQUET,
   serializeRowsToCsv,
-  serializeRowsToJson,
-  serializeRowsToJsonl,
   unwrapIncomingDatasetInput,
   validateParquetFile,
   validateTabularTextFile,
@@ -99,18 +90,16 @@ import {
 } from "@/lib/parquet-sql-workbench-tools"
 import { zhParquetSqlWorkbench } from "@/lib/translations/zh-namespaces/parquetSqlWorkbench"
 
-type WorkbenchTab = "preview" | "schema" | "convert" | "sql"
+type WorkbenchTab = "preview" | "schema" | "convert"
 type ConvertSubMode = "export" | "create"
-type DuckDbEngineState = "idle" | "loading" | "ready"
 
 const DATASET_FILE_ACCEPT =
-  ".parquet,.parq,.pqt,.arrow,.ipc,.feather,application/vnd.apache.parquet,application/parquet,application/vnd.apache.arrow.file,application/vnd.apache.arrow.stream,application/octet-stream"
+  ".parquet,.parq,.pqt,application/vnd.apache.parquet,application/parquet,application/octet-stream"
 
 const TABULAR_TEXT_ACCEPT =
   ".csv,.tsv,.json,.jsonl,.ndjson,text/csv,text/tab-separated-values,application/json,application/x-ndjson,text/plain"
 
 const PAGE_SIZE_OPTIONS = [25, 50, 100, 200] as const
-const SQL_ROW_LIMIT_OPTIONS = [200, 1000, 5000] as const
 const CONVERT_TARGET_TYPES: ParquetConvertTargetType[] = [
   "STRING",
   "INT32",
@@ -125,7 +114,6 @@ function resolveFeatureTab(rawFeature: string | undefined): WorkbenchTab | null 
   if (normalized === "preview" || normalized === "data") return "preview"
   if (normalized === "schema" || normalized === "inspect" || normalized === "rowgroup") return "schema"
   if (normalized === "convert" || normalized === "export" || normalized === "create") return "convert"
-  if (normalized === "sql" || normalized === "query" || normalized === "duckdb") return "sql"
   return null
 }
 
@@ -204,20 +192,21 @@ export default function ParquetSqlWorkbenchPage() {
   const t = useTranslations("parquetSqlWorkbench", zhParquetSqlWorkbench)
   const runtimeParams = useToolRuntimeParams()
   const { toast } = useToast()
+  const openToolWith = useOpenInTool()
 
   const loadSeqRef = useRef(0)
   const previewSeqRef = useRef(0)
   const exportSeqRef = useRef(0)
-  const sqlSeqRef = useRef(0)
-  const duckDbRef = useRef<DuckDbWorkbenchSession | null>(null)
+  const sqlHandoffSeqRef = useRef(0)
   const createFileInputRef = useRef<HTMLInputElement | null>(null)
 
   const [activeTab, setActiveTab] = useState<WorkbenchTab>("preview")
   const [convertSubMode, setConvertSubMode] = useState<ConvertSubMode>("export")
 
-  // Active dataset state (Parquet or Arrow)
+  // Active dataset state (Parquet)
   const [dataset, setDataset] = useState<LoadedDatasetSession | null>(null)
   const [loadingDataset, setLoadingDataset] = useState(false)
+  const [sqlHandoffBusy, setSqlHandoffBusy] = useState(false)
   const [errorState, setErrorState] = useState<{ title: string; description: string; detail?: string } | null>(null)
 
   // Preview state
@@ -257,17 +246,6 @@ export default function ParquetSqlWorkbenchPage() {
   const [createBusy, setCreateBusy] = useState(false)
   const [createdParquet, setCreatedParquet] = useState<CreatedParquetArtifact | null>(null)
 
-  // SQL state (DuckDB-WASM strictly lazy on-demand)
-  const [duckDbState, setDuckDbState] = useState<DuckDbEngineState>("idle")
-  const [duckDbInfo, setDuckDbInfo] = useState<DuckDbBundleInfo | null>(null)
-  const [duckDbProgress, setDuckDbProgress] = useState<DuckDbInitProgress | null>(null)
-  const [sqlText, setSqlText] = useState("SELECT * FROM dataset LIMIT 100;")
-  const [sqlRowLimit, setSqlRowLimit] = useState<number>(PARQUET_WORKBENCH_LIMITS.defaultSqlResultRows)
-  const [sqlBusy, setSqlBusy] = useState(false)
-  const [sqlResult, setSqlResult] = useState<DuckDbQueryResult | null>(null)
-  const [sqlExportFormat, setSqlExportFormat] = useState<"csv" | "jsonl" | "json">("csv")
-  const [mountedSqlColumns, setMountedSqlColumns] = useState<Array<{ name: string; type: string }>>([])
-
   // Deep link ?feature= handling via useToolRuntimeParams()
   const featureParam = runtimeParams?.feature
   useEffect(() => {
@@ -277,25 +255,19 @@ export default function ParquetSqlWorkbenchPage() {
     }
   }, [featureParam])
 
-  // Clean up DuckDB Worker and cancel in-flight tasks on unmount
+  // Cancel in-flight async tasks on unmount
   useEffect(() => {
     return () => {
       loadSeqRef.current += 1
       previewSeqRef.current += 1
       exportSeqRef.current += 1
-      sqlSeqRef.current += 1
-      const session = duckDbRef.current
-      duckDbRef.current = null
-      if (session) {
-        void session.dispose()
-      }
+      sqlHandoffSeqRef.current += 1
     }
   }, [])
 
   const applyError = useCallback(
     (cause: unknown, fallbackCode: ParquetWorkbenchErrorCode = "corruptedParquet") => {
       if (cause instanceof ParquetWorkbenchError) {
-        if (cause.code === "cancelled") return
         const copy = resolveErrorCopy(t, cause.code)
         setErrorState({ ...copy, detail: cause.detail || undefined })
         return
@@ -318,7 +290,7 @@ export default function ParquetSqlWorkbenchPage() {
   const loadDatasetFile = useCallback(
     async (file: File, options?: { silentToast?: boolean; switchToPreview?: boolean }) => {
       try {
-        validateParquetFile(file, { allowArrow: true })
+        validateParquetFile(file)
       } catch (cause) {
         applyError(cause, "invalidFileType")
         return false
@@ -335,7 +307,7 @@ export default function ParquetSqlWorkbenchPage() {
         // Atomic swap only after validation + metadata parse succeed
         previewSeqRef.current += 1
         exportSeqRef.current += 1
-        sqlSeqRef.current += 1
+        sqlHandoffSeqRef.current += 1
 
         setDataset(nextSession)
         setPreviewRows([])
@@ -358,21 +330,7 @@ export default function ParquetSqlWorkbenchPage() {
         )
         setExportArtifact(null)
 
-        // Reset stale SQL results when switching datasets
-        setSqlResult(null)
-        setMountedSqlColumns([])
-        if (nextSession.datasetKind === "parquet") {
-          setSqlText("SELECT * FROM read_parquet('dataset.parquet') LIMIT 100;")
-        } else {
-          setSqlText("SELECT * FROM dataset LIMIT 100;")
-        }
-
-        // Unmount previous virtual file from DuckDB only if already initialized (never trigger lazy init!)
-        if (duckDbRef.current?.isReady) {
-          void duckDbRef.current.unmountDataset()
-        }
-
-        if (options?.switchToPreview && nextSession.datasetKind === "parquet") {
+        if (options?.switchToPreview) {
           setActiveTab("preview")
         }
         return true
@@ -391,7 +349,7 @@ export default function ParquetSqlWorkbenchPage() {
 
   // Fetch current preview page window via zero-WASM hyparquet
   useEffect(() => {
-    if (!dataset || dataset.datasetKind !== "parquet" || !dataset.metadata) {
+    if (!dataset) {
       setPreviewRows((prev) => (prev.length === 0 ? prev : []))
       setLoadingPreview(false)
       return
@@ -442,7 +400,7 @@ export default function ParquetSqlWorkbenchPage() {
     loadSeqRef.current += 1
     previewSeqRef.current += 1
     exportSeqRef.current += 1
-    sqlSeqRef.current += 1
+    sqlHandoffSeqRef.current += 1
     setDataset(null)
     setPreviewRows([])
     setPreviewPage(0)
@@ -452,12 +410,7 @@ export default function ParquetSqlWorkbenchPage() {
     setInspectedCell(null)
     setExportSelectedCols([])
     setExportArtifact(null)
-    setSqlResult(null)
-    setMountedSqlColumns([])
     setErrorState(null)
-    if (duckDbRef.current?.isReady) {
-      void duckDbRef.current.unmountDataset()
-    }
   }, [])
 
   const parseTabularDraft = useCallback(
@@ -599,7 +552,7 @@ export default function ParquetSqlWorkbenchPage() {
 
   // Convert: Parquet -> Export
   const handleRunExport = useCallback(async () => {
-    if (!dataset || dataset.datasetKind !== "parquet" || !dataset.metadata) {
+    if (!dataset) {
       applyError(new ParquetWorkbenchError("emptyDataset"))
       return
     }
@@ -730,135 +683,39 @@ export default function ParquetSqlWorkbenchPage() {
     }
   }, [createParsed, createText, createFormat, parseTabularDraft, applyError])
 
-  // DuckDB-WASM strict lazy on-demand initialization
-  const ensureDuckDbReady = useCallback(async (): Promise<DuckDbWorkbenchSession> => {
-    if (!duckDbRef.current) {
-      duckDbRef.current = new DuckDbWorkbenchSession()
+  // One-click handoff to /tools/sql-data-sandbox (exports CSV up to maxExportRows)
+  const handleOpenDatasetInSqlSandbox = useCallback(async () => {
+    if (!dataset || dataset.overview.rowCount <= 0 || activeVisibleColumns.length === 0) {
+      applyError(new ParquetWorkbenchError("emptyDataset"))
+      return
     }
-    const session = duckDbRef.current
-    if (!session.isReady) {
-      setDuckDbState("loading")
-      setDuckDbProgress(null)
-      try {
-        const info = await session.initialize((progress) => {
-          setDuckDbProgress(progress)
-        })
-        setDuckDbInfo(info)
-        setDuckDbState("ready")
-      } catch (cause) {
-        setDuckDbState("idle")
-        setDuckDbProgress(null)
-        throw cause
-      }
-    }
-    if (dataset) {
-      const described = await session.mountDataset(dataset.file, dataset.datasetKind)
-      setMountedSqlColumns(described.columns)
-    }
-    return session
-  }, [dataset])
 
-  const handleInitDuckDb = useCallback(async () => {
+    const seq = ++sqlHandoffSeqRef.current
+    setSqlHandoffBusy(true)
     setErrorState(null)
     try {
-      await ensureDuckDbReady()
-    } catch (cause) {
-      applyError(cause, "sqlInitFailed")
-    }
-  }, [ensureDuckDbReady, applyError])
-
-  const handleReleaseDuckDb = useCallback(async () => {
-    sqlSeqRef.current += 1
-    const session = duckDbRef.current
-    duckDbRef.current = null
-    setDuckDbState("idle")
-    setDuckDbInfo(null)
-    setDuckDbProgress(null)
-    setMountedSqlColumns([])
-    setSqlBusy(false)
-    if (session) {
-      await session.dispose()
-    }
-  }, [])
-
-  const handleRunSql = useCallback(async () => {
-    const seq = ++sqlSeqRef.current
-    setSqlBusy(true)
-    setErrorState(null)
-
-    try {
-      const session = await ensureDuckDbReady()
-      if (seq !== sqlSeqRef.current) return
-      const result = await session.executeQuery(sqlText, {
-        maxRows: sqlRowLimit,
+      const rowEnd = Math.min(dataset.overview.rowCount, PARQUET_WORKBENCH_LIMITS.maxExportRows)
+      const artifact = await exportParquetWindowToFormat({
+        file: dataset.file,
+        metadata: dataset.metadata,
+        columns: activeVisibleColumns,
+        rowStart: 0,
+        rowEnd,
+        format: "csv",
+        csvEscapeFormulas: false,
+        csvIncludeBom: false,
       })
-      if (seq !== sqlSeqRef.current) return
-      setSqlResult(result)
+      if (seq !== sqlHandoffSeqRef.current) return
+      openToolWith("sql-data-sandbox", artifact.file, "parquet-sql-sandbox", artifact.file.name)
     } catch (cause) {
-      if (seq !== sqlSeqRef.current) return
-      applyError(cause, "sqlQueryFailed")
+      if (seq !== sqlHandoffSeqRef.current) return
+      applyError(cause, "corruptedParquet")
     } finally {
-      if (seq === sqlSeqRef.current) {
-        setSqlBusy(false)
+      if (seq === sqlHandoffSeqRef.current) {
+        setSqlHandoffBusy(false)
       }
     }
-  }, [ensureDuckDbReady, sqlText, sqlRowLimit, applyError])
-
-  const handleCancelSql = useCallback(async () => {
-    sqlSeqRef.current += 1
-    setSqlBusy(false)
-    if (duckDbRef.current) {
-      await duckDbRef.current.cancelQuery()
-    }
-  }, [])
-
-  const sqlTemplates = useMemo(() => {
-    const cols =
-      dataset && dataset.schemaFields.length > 0
-        ? dataset.schemaFields
-            .filter((f) => f.depth === 0)
-            .map((f) => ({
-              name: f.name,
-              physicalType: f.physicalType,
-              logicalType: f.logicalType,
-            }))
-        : mountedSqlColumns.map((c) => ({
-            name: c.name,
-            physicalType: c.type,
-            logicalType: c.type,
-          }))
-    return getDuckDbSqlTemplates(dataset?.datasetKind ?? "parquet", cols)
-  }, [dataset, mountedSqlColumns])
-
-  const sqlExportText = useMemo(() => {
-    if (!sqlResult || sqlResult.columns.length === 0) return ""
-    const colNames = sqlResult.columns.map((c) => c.name)
-    try {
-      if (sqlExportFormat === "csv") {
-        return serializeRowsToCsv(colNames, sqlResult.rows, { escapeFormulas: true })
-      }
-      if (sqlExportFormat === "jsonl") {
-        return serializeRowsToJsonl(colNames, sqlResult.rows)
-      }
-      return serializeRowsToJson(colNames, sqlResult.rows, true)
-    } catch {
-      return ""
-    }
-  }, [sqlResult, sqlExportFormat])
-
-  const sqlExportFile = useMemo(() => {
-    if (!sqlExportText) return null
-    const ext = sqlExportFormat === "csv" ? ".csv" : sqlExportFormat === "jsonl" ? ".jsonl" : ".json"
-    const mime =
-      sqlExportFormat === "csv"
-        ? "text/csv;charset=utf-8"
-        : sqlExportFormat === "jsonl"
-          ? "application/x-ndjson;charset=utf-8"
-          : "application/json;charset=utf-8"
-    return new File([sqlExportText], buildExportOutputFileName(dataset?.overview.fileName ?? "query", "sql", ext), {
-      type: mime,
-    })
-  }, [sqlExportText, sqlExportFormat, dataset])
+  }, [dataset, activeVisibleColumns, openToolWith, applyError])
 
   const handleCopyText = useCallback(
     async (text: string) => {
@@ -870,11 +727,6 @@ export default function ParquetSqlWorkbenchPage() {
     },
     [t, toast],
   )
-
-  const progressPct = useMemo(() => {
-    if (!duckDbProgress || duckDbProgress.bytesTotal <= 0) return 0
-    return Math.min(100, Math.round((duckDbProgress.bytesLoaded / duckDbProgress.bytesTotal) * 100))
-  }, [duckDbProgress])
 
   return (
     <div className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6">
@@ -915,16 +767,33 @@ export default function ParquetSqlWorkbenchPage() {
             {t("loadSample")}
           </Button>
           {dataset && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={loadingDataset}
-              onClick={handleClearDataset}
-            >
-              <Trash2 className="h-4 w-4" aria-hidden="true" />
-              {t("clearDataset")}
-            </Button>
+            <>
+              <Button
+                type="button"
+                variant="default"
+                size="sm"
+                disabled={loadingDataset || sqlHandoffBusy || dataset.overview.rowCount <= 0}
+                title={t("openInSqlSandboxHint")}
+                onClick={() => void handleOpenDatasetInSqlSandbox()}
+              >
+                {sqlHandoffBusy ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <DatabaseZap className="h-4 w-4" aria-hidden="true" />
+                )}
+                {sqlHandoffBusy ? t("openingSqlSandbox") : t("openInSqlSandbox")}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={loadingDataset}
+                onClick={handleClearDataset}
+              >
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                {t("clearDataset")}
+              </Button>
+            </>
           )}
         </div>
       </div>
@@ -955,15 +824,8 @@ export default function ParquetSqlWorkbenchPage() {
                           {dataset.overview.fileName}
                         </span>
                         <Badge variant="outline">
-                          {dataset.datasetKind === "parquet"
-                            ? t("parquetVersionValue").replace("{version}", String(dataset.overview.version))
-                            : dataset.magicKind === "arrow-file"
-                              ? t("arrowFileFormat")
-                              : t("arrowStreamFormat")}
+                          {t("parquetVersionValue").replace("{version}", String(dataset.overview.version))}
                         </Badge>
-                        {dataset.datasetKind === "arrow" && (
-                          <Badge variant="secondary">{t("arrowModeBadge")}</Badge>
-                        )}
                       </div>
                       {dataset.overview.createdBy && (
                         <p className="truncate text-xs text-[var(--md-sys-color-on-surface-variant)]">
@@ -983,21 +845,19 @@ export default function ParquetSqlWorkbenchPage() {
                   <div className="rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-3 py-2">
                     <div className="text-xs text-[var(--md-sys-color-on-surface-variant)]">{t("kpiRows")}</div>
                     <div className="mt-0.5 font-mono text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
-                      {dataset.datasetKind === "parquet"
-                        ? dataset.overview.rowCount.toLocaleString()
-                        : dataset.overview.rowCountText}
+                      {dataset.overview.rowCount.toLocaleString()}
                     </div>
                   </div>
                   <div className="rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-3 py-2">
                     <div className="text-xs text-[var(--md-sys-color-on-surface-variant)]">{t("kpiColumns")}</div>
                     <div className="mt-0.5 font-mono text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
-                      {dataset.datasetKind === "parquet" ? dataset.overview.columnCount : "-"}
+                      {dataset.overview.columnCount}
                     </div>
                   </div>
                   <div className="rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-3 py-2">
                     <div className="text-xs text-[var(--md-sys-color-on-surface-variant)]">{t("kpiRowGroups")}</div>
                     <div className="mt-0.5 font-mono text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
-                      {dataset.datasetKind === "parquet" ? dataset.overview.rowGroupCount : "-"}
+                      {dataset.overview.rowGroupCount}
                     </div>
                   </div>
                   <div className="rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-3 py-2">
@@ -1057,9 +917,9 @@ export default function ParquetSqlWorkbenchPage() {
         </div>
       )}
 
-      {/* 4 Main Mode Tabs */}
+      {/* 3 Main Mode Tabs */}
       <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as WorkbenchTab)} className="space-y-4">
-        <TabsList className="grid w-full grid-cols-2 gap-1 sm:grid-cols-4">
+        <TabsList className="grid w-full grid-cols-3 gap-1">
           <TabsTrigger value="preview" className="gap-1.5">
             <Table2 className="h-4 w-4" aria-hidden="true" />
             {t("tabPreview")}
@@ -1071,10 +931,6 @@ export default function ParquetSqlWorkbenchPage() {
           <TabsTrigger value="convert" className="gap-1.5">
             <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
             {t("tabConvert")}
-          </TabsTrigger>
-          <TabsTrigger value="sql" className="gap-1.5">
-            <DatabaseZap className="h-4 w-4" aria-hidden="true" />
-            {t("tabSql")}
           </TabsTrigger>
         </TabsList>
 
@@ -1099,7 +955,7 @@ export default function ParquetSqlWorkbenchPage() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  {dataset?.datasetKind === "parquet" && (
+                  {dataset && (
                     <>
                       <Button
                         type="button"
@@ -1153,7 +1009,7 @@ export default function ParquetSqlWorkbenchPage() {
               </div>
 
               {/* Column Visibility Picker */}
-              {showColumnPicker && dataset?.datasetKind === "parquet" && (
+              {showColumnPicker && dataset && (
                 <div className="space-y-2 rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] p-3">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">
@@ -1209,25 +1065,6 @@ export default function ParquetSqlWorkbenchPage() {
                   >
                     <Sparkles className="h-4 w-4" aria-hidden="true" />
                     {t("loadSample")}
-                  </Button>
-                </div>
-              ) : dataset.datasetKind === "arrow" ? (
-                <div className="rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] p-8 text-center">
-                  <DatabaseZap className="mx-auto mb-3 h-10 w-10 text-[var(--md-sys-color-primary)]" aria-hidden="true" />
-                  <h2 className="text-base font-semibold text-[var(--md-sys-color-on-surface)]">
-                    {t("previewArrowNoticeTitle")}
-                  </h2>
-                  <p className="mx-auto mt-1.5 max-w-lg text-sm text-[var(--md-sys-color-on-surface-variant)]">
-                    {t("previewArrowNoticeDesc")}
-                  </p>
-                  <Button
-                    type="button"
-                    size="sm"
-                    className="mt-4"
-                    onClick={() => setActiveTab("sql")}
-                  >
-                    <DatabaseZap className="h-4 w-4" aria-hidden="true" />
-                    {t("previewJumpToSql")}
                   </Button>
                 </div>
               ) : (
@@ -1402,7 +1239,7 @@ export default function ParquetSqlWorkbenchPage() {
             />
           </div>
 
-          {!dataset || dataset.datasetKind !== "parquet" ? (
+          {!dataset ? (
             <Card>
               <CardContent className="py-10 text-center text-sm text-[var(--md-sys-color-on-surface-variant)]">
                 {t("schemaEmpty")}
@@ -1617,7 +1454,7 @@ export default function ParquetSqlWorkbenchPage() {
           {convertSubMode === "export" ? (
             <Card>
               <CardContent className="space-y-5 pt-5">
-                {!dataset || dataset.datasetKind !== "parquet" ? (
+                {!dataset ? (
                   <div className="space-y-4">
                     <div className="max-w-xs space-y-1.5">
                       <Label htmlFor="export-start-row-empty">{t("exportRowStart")}</Label>
@@ -1793,6 +1630,22 @@ export default function ParquetSqlWorkbenchPage() {
                           </div>
                           <div className="flex flex-wrap items-center gap-2">
                             <FileDownloadButton file={exportArtifact.file} label={t("exportDownloadBtn")} />
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="sm"
+                              onClick={() =>
+                                openToolWith(
+                                  "sql-data-sandbox",
+                                  exportArtifact.file,
+                                  "parquet-export-sql-sandbox",
+                                  exportArtifact.file.name,
+                                )
+                              }
+                            >
+                              <DatabaseZap className="h-4 w-4" aria-hidden="true" />
+                              {t("openInSqlSandbox")}
+                            </Button>
                             {exportArtifact.textContent !== null && (
                               <Button
                                 type="button"
@@ -2033,334 +1886,6 @@ export default function ParquetSqlWorkbenchPage() {
               </CardContent>
             </Card>
           )}
-        </TabsContent>
-
-        {/* ================= TAB 4: LOCAL DUCKDB-WASM SQL ================= */}
-        <TabsContent value="sql" className="space-y-4">
-          {/* Lightweight Engine Status Card (Never auto-loads WASM) */}
-          <Card>
-            <CardContent className="space-y-3 pt-5">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-sm font-semibold text-[var(--md-sys-color-on-surface)]">
-                      {t("sqlEngineCardTitle")}
-                    </h2>
-                    {duckDbState === "idle" && (
-                      <Badge variant="outline">{t("sqlEngineIdleBadge")}</Badge>
-                    )}
-                    {duckDbState === "loading" && (
-                      <Badge variant="secondary" className="gap-1">
-                        <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
-                        {t("sqlEngineLoadingBadge")}
-                      </Badge>
-                    )}
-                    {duckDbState === "ready" && duckDbInfo && (
-                      <Badge variant="default">
-                        {t("sqlEngineReadyBadge").replace("{variant}", duckDbInfo.variant.toUpperCase())}
-                      </Badge>
-                    )}
-                  </div>
-                  <p className="max-w-3xl text-xs text-[var(--md-sys-color-on-surface-variant)]">
-                    {duckDbState === "ready" ? t("sqlEngineReadyDesc") : t("sqlEngineIdleDesc")}
-                  </p>
-                  {!dataset && (
-                    <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
-                      {t("sqlNeedDatasetHint")}
-                    </p>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  {duckDbState !== "ready" ? (
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      disabled={duckDbState === "loading"}
-                      onClick={() => void handleInitDuckDb()}
-                    >
-                      {duckDbState === "loading" ? (
-                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                      ) : (
-                        <DatabaseZap className="h-4 w-4" aria-hidden="true" />
-                      )}
-                      {t("sqlEngineInitBtn")}
-                    </Button>
-                  ) : (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={sqlBusy}
-                      onClick={() => void handleReleaseDuckDb()}
-                    >
-                      <Trash2 className="h-4 w-4" aria-hidden="true" />
-                      {t("sqlEngineReleaseBtn")}
-                    </Button>
-                  )}
-                </div>
-              </div>
-
-              {duckDbState === "loading" && duckDbProgress && duckDbProgress.bytesTotal > 0 && (
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between text-xs text-[var(--md-sys-color-on-surface-variant)]">
-                    <span>{t("sqlEngineProgress").replace("{pct}", String(progressPct))}</span>
-                    <span className="font-mono">
-                      {formatByteSize(duckDbProgress.bytesLoaded)} / {formatByteSize(duckDbProgress.bytesTotal)}
-                    </span>
-                  </div>
-                  <Progress value={progressPct} />
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* SQL Editor & Templates */}
-          <Card>
-            <CardContent className="space-y-4 pt-5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-xs font-medium text-[var(--md-sys-color-on-surface-variant)]">
-                    {t("sqlTemplatesLabel")}
-                  </span>
-                  {sqlTemplates.map((tpl) => {
-                    const labelKey =
-                      tpl.id === "preview100"
-                        ? "sqlTemplatePreview100"
-                        : tpl.id === "summarize"
-                          ? "sqlTemplateSummarize"
-                          : tpl.id === "groupTopN"
-                            ? "sqlTemplateGroupTopN"
-                            : "sqlTemplateNullAudit"
-                    return (
-                      <Button
-                        key={tpl.id}
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setSqlText(tpl.sql)}
-                      >
-                        {t(labelKey)}
-                      </Button>
-                    )
-                  })}
-                </div>
-                <Badge variant="outline" className="font-mono text-[11px]">
-                  {t("sqlVirtualSourceLabel")}
-                </Badge>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="duckdb-sql-editor">{t("sqlEditorLabel")}</Label>
-                <Textarea
-                  id="duckdb-sql-editor"
-                  data-primary-input
-                  rows={6}
-                  value={sqlText}
-                  onChange={(e) => setSqlText(e.target.value)}
-                  onKeyDown={(e) => {
-                    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
-                      e.preventDefault()
-                      if (!sqlBusy) void handleRunSql()
-                    }
-                  }}
-                  placeholder={t("sqlEditorPlaceholder")}
-                  className="font-mono text-xs"
-                />
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                  <Label htmlFor="sql-row-limit-select" className="text-xs">
-                    {t("sqlRowLimitLabel")}
-                  </Label>
-                  <Select
-                    value={String(sqlRowLimit)}
-                    onValueChange={(val) => setSqlRowLimit(Number(val))}
-                  >
-                    <SelectTrigger id="sql-row-limit-select" className="h-9 w-[150px]">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {SQL_ROW_LIMIT_OPTIONS.map((cap) => (
-                        <SelectItem key={cap} value={String(cap)}>
-                          {t("sqlRowLimitOption").replace("{count}", cap.toLocaleString())}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  {sqlBusy && (
-                    <Button type="button" variant="outline" size="sm" onClick={() => void handleCancelSql()}>
-                      <Square className="h-3.5 w-3.5" aria-hidden="true" />
-                      {t("sqlCancelBtn")}
-                    </Button>
-                  )}
-                  <Button
-                    type="button"
-                    disabled={sqlBusy || duckDbState === "loading"}
-                    onClick={() => void handleRunSql()}
-                  >
-                    {sqlBusy ? (
-                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                    ) : (
-                      <Play className="h-4 w-4" aria-hidden="true" />
-                    )}
-                    {sqlBusy ? t("sqlRunning") : t("sqlRunBtn")}
-                  </Button>
-                </div>
-              </div>
-
-              {/* SQL Result Table & Export */}
-              {!sqlResult ? (
-                <div className="rounded-xl border border-dashed border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] py-8 text-center text-sm text-[var(--md-sys-color-on-surface-variant)]">
-                  {t("sqlNoResultYet")}
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--md-sys-color-on-surface-variant)]">
-                      <span className="font-mono font-medium text-[var(--md-sys-color-on-surface)]">
-                        {t("sqlResultMeta")
-                          .replace("{rows}", sqlResult.rowCount.toLocaleString())
-                          .replace("{cols}", String(sqlResult.columns.length))
-                          .replace("{ms}", String(sqlResult.elapsedMs))}
-                      </span>
-                      {sqlResult.truncated && (
-                        <Badge variant="secondary">
-                          {sqlResult.truncatedReason === "bytes"
-                            ? t("sqlTruncatedBytes")
-                            : t("sqlTruncatedRows").replace("{rows}", sqlResult.rowCount.toLocaleString())}
-                        </Badge>
-                      )}
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      <SegmentedControl
-                        value={sqlExportFormat}
-                        onValueChange={(v) => setSqlExportFormat(v as "csv" | "jsonl" | "json")}
-                        className="h-8"
-                      >
-                        <SegmentedControlItem value="csv" className="px-2.5 py-1 text-xs">
-                          CSV
-                        </SegmentedControlItem>
-                        <SegmentedControlItem value="jsonl" className="px-2.5 py-1 text-xs">
-                          JSONL
-                        </SegmentedControlItem>
-                        <SegmentedControlItem value="json" className="px-2.5 py-1 text-xs">
-                          JSON
-                        </SegmentedControlItem>
-                      </SegmentedControl>
-
-                      <FileDownloadButton
-                        file={sqlExportFile}
-                        label={
-                          sqlExportFormat === "csv"
-                            ? t("sqlExportCsv")
-                            : sqlExportFormat === "jsonl"
-                              ? t("sqlExportJsonl")
-                              : t("sqlExportJson")
-                        }
-                        variant="outline"
-                      />
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={!sqlExportText}
-                        onClick={() => void handleCopyText(sqlExportText)}
-                      >
-                        <Copy className="h-4 w-4" aria-hidden="true" />
-                        {t("exportCopyTextBtn")}
-                      </Button>
-                      <SendToMenu
-                        value={sqlExportText}
-                        source="parquet-sql-result"
-                        filename={sqlExportFile?.name}
-                        disabled={!sqlExportText}
-                      />
-                    </div>
-                  </div>
-
-                  {sqlResult.rows.length === 0 ? (
-                    <div className="rounded-xl border border-[var(--md-sys-color-outline-variant)] py-8 text-center text-sm text-[var(--md-sys-color-on-surface-variant)]">
-                      {t("sqlEmptyResult")}
-                    </div>
-                  ) : (
-                    <div className="max-h-[480px] overflow-auto rounded-xl border border-[var(--md-sys-color-outline-variant)]">
-                      <table className="w-full border-collapse text-left text-xs">
-                        <thead className="sticky top-0 z-10 bg-[var(--md-sys-color-surface-container-low)]">
-                          <tr className="border-b border-[var(--md-sys-color-outline-variant)]">
-                            <th className="w-12 px-3 py-2 font-mono text-[var(--md-sys-color-on-surface-variant)]">
-                              {t("previewRowNumber")}
-                            </th>
-                            {sqlResult.columns.map((col) => (
-                              <th key={col.name} className="whitespace-nowrap px-3 py-2 font-mono font-medium">
-                                <div>{col.name}</div>
-                                <div className="text-[10px] font-normal text-[var(--md-sys-color-on-surface-variant)]">
-                                  {col.type}
-                                </div>
-                              </th>
-                            ))}
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {sqlResult.rows.map((row, rIdx) => (
-                            <tr
-                              key={rIdx}
-                              className="border-b border-md-outline-variant/40 last:border-b-0 hover:bg-md-surface-container-low/70"
-                            >
-                              <td className="px-3 py-2 font-mono text-[var(--md-sys-color-on-surface-variant)]">
-                                {rIdx + 1}
-                              </td>
-                              {sqlResult.columns.map((col) => {
-                                const cell = formatCellValue(row[col.name])
-                                const interactive =
-                                  cell.truncated ||
-                                  cell.kind === "json" ||
-                                  cell.kind === "binary" ||
-                                  cell.kind === "bigint"
-                                return (
-                                  <td key={col.name} className="max-w-[280px] whitespace-nowrap px-3 py-2 font-mono">
-                                    {cell.kind === "null" ? (
-                                      <span className="rounded bg-[var(--md-sys-color-surface-container-high)] px-1.5 py-0.5 text-[11px] italic text-[var(--md-sys-color-on-surface-variant)]">
-                                        NULL
-                                      </span>
-                                    ) : interactive ? (
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          setInspectedCell({
-                                            rowNumber: rIdx + 1,
-                                            column: col.name,
-                                            kind: cell.kind,
-                                            full: cell.full,
-                                          })
-                                        }
-                                        className="inline-flex max-w-full items-center gap-1 truncate rounded px-1 py-0.5 text-left underline decoration-dotted underline-offset-2 hover:bg-[var(--md-sys-color-primary-container)] hover:text-[var(--md-sys-color-on-primary-container)]"
-                                      >
-                                        <Eye className="h-3 w-3 shrink-0 opacity-70" aria-hidden="true" />
-                                        <span className="truncate">{cell.display}</span>
-                                      </button>
-                                    ) : (
-                                      <span className="block truncate">{cell.display}</span>
-                                    )}
-                                  </td>
-                                )
-                              })}
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </div>
-              )}
-            </CardContent>
-          </Card>
         </TabsContent>
       </Tabs>
 

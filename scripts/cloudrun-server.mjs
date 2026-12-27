@@ -8,7 +8,6 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 
 const HEAVY_ASSET_PREFIXES = [
-  "/duckdb/",
   "/ocr/",
   "/pdfjs/",
   "/qpdf/",

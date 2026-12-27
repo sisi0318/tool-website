@@ -24,4 +24,6 @@ export const zhColor = {
   clearValue: "清空",
   copiedToClipboard: "已复制到剪贴板",
   openWcagTool: "去测 WCAG 对比度与 OKLCH 色阶",
+  modePicker: "取色器与格式转换",
+  modeWcag: "WCAG 对比度与 OKLCH 色阶",
 }

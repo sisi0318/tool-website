@@ -1,7 +1,7 @@
 export const enOpenapiWorkbenchToolMeta = {
-  name: "OpenAPI / Swagger Workbench",
+  name: "OpenAPI / Swagger",
   description:
-    "Validate Swagger 2.0 & OpenAPI 3.0/3.1 specs locally in memory, convert YAML ⇄ JSON, upgrade to 3.1, dereference $ref with circular guards, and browse endpoints with cURL generation",
+    "Validate Swagger/OpenAPI specs offline, upgrade 2.0 to 3.1, resolve $ref, and generate cURL",
 } as const
 
 export const enOpenapiWorkbench = {

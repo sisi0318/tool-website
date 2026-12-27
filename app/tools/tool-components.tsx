@@ -20,7 +20,6 @@ import {
   Clock,
   Code,
   Container,
-  Contrast,
   Crosshair,
   Database,
   DatabaseZap,
@@ -28,11 +27,8 @@ import {
   FileCode2,
   FileImage,
   FileJson,
-  FileKey2,
-  FileLock2,
   FileText,
   Film,
-  Fingerprint,
   FolderArchive,
   GitBranch,
   GitCompareArrows,
@@ -41,7 +37,6 @@ import {
   Grid3X3,
   Hash,
   History,
-  IdCard,
   Image,
   ImageDown,
   Images,
@@ -206,10 +201,6 @@ export const TOOL_COMPONENTS: Record<string, ToolComponentEntry> = {
     icon: Film,
     load: dynamic(() => import("./gif-studio/page"), { ssr: false }),
   },
-  "gm-crypto": {
-    icon: ShieldCheck,
-    load: dynamic(() => import("./gm-crypto/page"), { ssr: false }),
-  },
   hash: {
     icon: Hash,
     load: dynamic(() => import("./hash/page"), { ssr: false }),
@@ -225,10 +216,6 @@ export const TOOL_COMPONENTS: Record<string, ToolComponentEntry> = {
   "http-tester": {
     icon: PanelTop,
     load: dynamic(() => import("./http-tester/page"), { ssr: false }),
-  },
-  "id-toolkit": {
-    icon: IdCard,
-    load: dynamic(() => import("./id-toolkit/page"), { ssr: false }),
   },
   "image-compress": {
     icon: FileImage,
@@ -278,10 +265,6 @@ export const TOOL_COMPONENTS: Record<string, ToolComponentEntry> = {
     icon: LockKeyhole,
     load: dynamic(() => import("./jwt/page"), { ssr: false }),
   },
-  "jwt-cert-studio": {
-    icon: FileKey2,
-    load: dynamic(() => import("./jwt-cert-studio/page"), { ssr: false }),
-  },
   markdown: {
     icon: FileText,
     load: dynamic(() => import("./markdown/page"), { ssr: false }),
@@ -301,10 +284,6 @@ export const TOOL_COMPONENTS: Record<string, ToolComponentEntry> = {
   "password-generator": {
     icon: KeyRound,
     load: dynamic(() => import("./password-generator/page"), { ssr: false }),
-  },
-  "password-hash": {
-    icon: Fingerprint,
-    load: dynamic(() => import("./password-hash/page"), { ssr: false }),
   },
   protobuf: {
     icon: Layers,
@@ -378,10 +357,6 @@ export const TOOL_COMPONENTS: Record<string, ToolComponentEntry> = {
     icon: FileText,
     load: dynamic(() => import("./doc-markdown-converter/page"), { ssr: false }),
   },
-  "color-palette-wcag": {
-    icon: Contrast,
-    load: dynamic(() => import("./color-palette-wcag/page"), { ssr: false }),
-  },
   "config-dotenv-converter": {
     icon: FileCode2,
     load: dynamic(() => import("./config-dotenv-converter/page"), { ssr: false }),
@@ -413,10 +388,6 @@ export const TOOL_COMPONENTS: Record<string, ToolComponentEntry> = {
   "openapi-workbench": {
     icon: FileCode2,
     load: dynamic(() => import("./openapi-workbench/page"), { ssr: false }),
-  },
-  "ssh-age-crypto": {
-    icon: FileLock2,
-    load: dynamic(() => import("./ssh-age-crypto/page"), { ssr: false }),
   },
   "epub-toolkit": {
     icon: BookOpen,

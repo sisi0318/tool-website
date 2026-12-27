@@ -1,7 +1,7 @@
 export const enEpubToolkitToolMeta = {
-  name: "EPUB Reader, Inspector & Markdown Exporter",
+  name: "EPUB Reader & Markdown",
   description:
-    "Read .epub ebooks offline without iframes via strict DOMPurify sanitization, inspect OPF metadata, extract safe raster images, and batch-export chapters to GFM Markdown for RAG",
+    "Read .epub ebooks safely offline, extract illustrations, and export chapters to Markdown",
 } as const
 
 export const enEpubToolkit = {

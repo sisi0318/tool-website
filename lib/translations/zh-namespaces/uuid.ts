@@ -18,4 +18,6 @@ export const zhUuid = {
   copyAll: "复制全部",
   clear: "清空",
   batchOutput: "批量输出",
+  modeClassic: "经典 UUID",
+  modeToolkit: "分布式 ID 与反解",
 }

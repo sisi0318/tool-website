@@ -4,7 +4,7 @@
 
 - **按需 Standalone 输出**：[next.config.mjs](../next.config.mjs) 仅在 `NEXT_OUTPUT_STANDALONE=true` 时启用 `output: 'standalone'`（不影响本地 Windows 开发与 Vercel 部署），并为全部版本化静态重资产目录补充 `Cache-Control: public, max-age=31536000, immutable`。
 - **彻底解决 Cloud Run 32 MiB HTTP/1.1 响应上限**：
-  1. 构建期通过 [scripts/precompress-wasm.mjs](../scripts/precompress-wasm.mjs) 对 `public/` 下的大体积 WASM / 模型资产（含 `duckdb-eh.wasm` 32.66 MB、`duckdb-mvp.wasm` 37.54 MB）自动生成 `.br`（Brotli）与 `.gz`（Gzip）预压缩文件，浏览器传输体积降至约 7–12 MB 且零运行时压缩 CPU 开销；
+  1. 构建期通过 [scripts/precompress-wasm.mjs](../scripts/precompress-wasm.mjs) 对 `public/` 下的大体积 WASM / 模型资产（如 OCR 约 26.5 MB 模型与其他 WASM；原 71.7 MB 的 DuckDB WASM 已移除）自动生成 `.br`（Brotli）与 `.gz`（Gzip）预压缩文件，大幅降低浏览器传输体积且零运行时压缩 CPU 开销；
   2. 运行期由零依赖 [scripts/cloudrun-server.mjs](../scripts/cloudrun-server.mjs) 同时支持 **HTTP/1.1 与端到端 HTTP/2（`h2c`）**，开启 `--use-http2` 后彻底解除 32 MiB 响应上限，并自动承接 Next.js `standalone` 服务与 `SIGTERM` 优雅停机。
 
 ## 方式一：使用 `cloudbuild.yaml` 一键构建并部署（推荐，防低配构建 OOM）

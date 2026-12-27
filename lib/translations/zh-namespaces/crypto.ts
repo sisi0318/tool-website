@@ -67,4 +67,6 @@ export const zhCrypto = {
   copyFailed: "复制失败，请检查浏览器剪贴板权限",
   textMode: "文本模式",
   fileMode: "文件模式",
+  modeSymmetric: "对称加解密 (AES / DES)",
+  modeGm: "国密算法 (SM2 / SM4)",
 }

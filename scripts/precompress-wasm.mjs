@@ -8,7 +8,6 @@ const brotliCompressAsync = promisify(brotliCompress)
 const gzipAsync = promisify(gzip)
 
 export const HEAVY_ASSET_DIRS = [
-  "duckdb",
   "ocr",
   "pdfjs",
   "qpdf",

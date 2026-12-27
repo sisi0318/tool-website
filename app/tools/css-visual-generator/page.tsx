@@ -1261,7 +1261,7 @@ export default function CssVisualGeneratorPage() {
                 className="h-8 gap-1.5 text-xs"
                 onClick={() =>
                   openInTool(
-                    "color-palette-wcag",
+                    "color",
                     gradientResult.sortedStops[0]?.color ?? "#2563eb",
                     "css-visual-generator-gradient-wcag",
                   )
@@ -1271,7 +1271,7 @@ export default function CssVisualGeneratorPage() {
                 {t("gradientWcagDirectBtn")}
               </Button>
               <Link
-                href="/tools/color-palette-wcag"
+                href="/tools/color?feature=palette"
                 className="inline-flex h-8 items-center gap-1 rounded-md px-2.5 text-xs font-medium text-[var(--md-sys-color-primary)] hover:underline"
               >
                 {t("gradientWcagLink")}

@@ -8,4 +8,6 @@ export const zhCertificateTools = {
   chooseFile: "选择证书或密钥文件",
   fileTooLarge: "文件过大，最大支持 {size}。",
   privacyNote: "全部解析均在浏览器本地完成；检测到私钥时不会显示私钥参数值。",
+  modeInspect: "证书与密钥解析",
+  modeStudio: "密钥对、X.509 与 JWT 工坊",
 }

@@ -179,7 +179,7 @@ export const TOOL_CATALOG: readonly ToolCatalogEntry[] = [
     ],
   },
   {
-    id: "pdf-to-image", translationKey: "pdfToImage", category: "image", accepts: ["file"],
+    id: "pdf-to-image", translationKey: "pdfToImage", category: "text", accepts: ["file"],
     seo: { title: "PDF 转高清图片、拼接长图与内嵌原图提取", description: "浏览器本地将 PDF 逐页渲染为 72 / 150 / 300 DPI 高清 PNG / JPEG / WebP 图片、多页拼接无缝竖向长图，或无损提取 PDF 内嵌原始 JPEG / PNG 图片并打包 ZIP。" },
     keywords: ["pdf转图片", "pdf转长图", "提取pdf图片", "pdf to png", "pdf to jpg", "pdf to webp", "pdf stitch", "extract pdf images"],
     features: [
@@ -189,7 +189,7 @@ export const TOOL_CATALOG: readonly ToolCatalogEntry[] = [
     ],
   },
   {
-    id: "pdf-watermark", translationKey: "pdfWatermark", category: "developer", accepts: ["file"],
+    id: "pdf-watermark", translationKey: "pdfWatermark", category: "text", accepts: ["file"],
     seo: {
       title: "PDF 防盗水印、骑缝章与元数据隐私清洗",
       description: "浏览器本地为 PDF 添加斜铺中文文字水印、透明 PNG 印章与多页等分骑缝章，支持防删全页扁平栅格化与 Document Info / XMP 隐私元数据彻底抹除。",
@@ -202,7 +202,7 @@ export const TOOL_CATALOG: readonly ToolCatalogEntry[] = [
     ],
   },
   {
-    id: "pdf-security-compress", translationKey: "pdfSecurityCompress", category: "developer", accepts: ["file"],
+    id: "pdf-security-compress", translationKey: "pdfSecurityCompress", category: "text", accepts: ["file"],
     seo: {
       title: "PDF 密码加解密、权限解锁与体积瘦身器",
       description: "浏览器本地 Worker 运行 QPDF WASM，探测 PDF 安全权限矩阵、移除已知密码或所有者限制、施加 AES-256 / AES-128 细粒度权限锁，并提供无损对象流重压缩与扫描件 DPI 栅格瘦身。",
@@ -218,7 +218,7 @@ export const TOOL_CATALOG: readonly ToolCatalogEntry[] = [
     ],
   },
   {
-    id: "pdf", translationKey: "pdfTools", category: "developer",
+    id: "pdf", translationKey: "pdfTools", category: "text",
     seo: { title: "PDF 页面工具", description: "浏览器本地合并、拆分、选择、重排、旋转 PDF 页面并添加页码，支持图片转 PDF、扫描件 OCR 和可搜索 PDF 导出。" },
     keywords: ["合并 pdf", "拆分 pdf"],
     features: [["PDF 合并 / 拆分", "Merge documents or split selected pages into groups"], ["PDF 重排 / 旋转", "Reorder, select and rotate pages with preview"], ["图片转 PDF", "PNG/JPEG and EXIF orientation"], ["PDF 页码", "Page numbers aligned to rotated and cropped pages"], ["扫描件 OCR", "PDF text recognition and searchable document export"]],
@@ -298,13 +298,19 @@ export const TOOL_CATALOG: readonly ToolCatalogEntry[] = [
     translationKey: "certificateTools",
     category: "security", accepts: ["text", "file"],
     seo: {
-      title: "证书解析",
-      description: "在线 X.509 证书解析工具，支持 PEM、CSR、JWK/JWKS，查看签名算法、有效期与公钥信息。",
+      title: "证书密钥解析、自签名签发与 JWT 工坊",
+      description:
+        "浏览器本地解析 X.509 证书、CSR、PEM 与 JWK/JWKS，离线生成 RSA / ECDSA / Ed25519 密钥对、签发含 SAN 的自签名证书与 CSR，并支持 HS/RS/PS/ES/EdDSA JWT 签发与验签。",
     },
+    keywords: [
+      "x509", "pem", "csr", "jwk", "jwks", "自签名证书", "密钥对", "ed25519", "san",
+      "jwt sign", "jwt verify", "jwt 签发", "jwt 验签", "pkcs8", "spki", "rfc7638",
+    ],
     features: [
-      ["X.509 证书", "Inspect certificate"],
-      ["PEM / CSR", "Certificate signing request"],
-      ["JWK / JWKS", "JSON web keys"],
+      ["X.509 证书与密钥解析", "Inspect X.509 certificates, CSRs, PEM public keys, and JWK/JWKS"],
+      ["密钥对生成与 JWK / PEM 互转", "Generate RSA, ECDSA, and Ed25519 keys; convert PKCS#8, SPKI, JWK, JWKS", "keypair"],
+      ["X.509 自签名证书与 CSR", "Issue local HTTPS self-signed X.509 certificates and CSRs with SANs", "cert"],
+      ["JWT 签名签发与公私钥验签", "Sign and verify HS/RS/PS/ES/EdDSA JWT tokens with JWKS & X.509 keys", "jwt-verify"],
     ],
   },
   {
@@ -324,62 +330,21 @@ export const TOOL_CATALOG: readonly ToolCatalogEntry[] = [
   {
     id: "color",
     translationKey: "color",
-    category: "life",
-    accepts: ["text"],
-    seo: {
-      title: "颜色转换器",
-      description: "在线颜色格式转换工具，HEX、RGB、HSL、CMYK 互转，附取色器与最近使用调色板。",
-    },
-    keywords: ["颜色", "rgb", "hsl", "取色"],
-    features: [
-      ["HEX", "HEX 颜色"],
-      ["RGB", "RGB / RGBA"],
-      ["HSL", "HSL / HSLA"],
-      ["CMYK", "CMYK 色彩转换"],
-      ["取色器", "颜色选择与转换"],
-    ],
-  },
-  {
-    id: "color-palette-wcag",
-    translationKey: "colorPaletteWcag",
     category: "developer",
     accepts: ["text"],
     seo: {
-      title: "无障碍色彩对比度与 OKLCH 设计色阶生成器",
+      title: "颜色转换、WCAG 对比度与 OKLCH 色阶生成器",
       description:
-        "本地精确校验 WCAG 2.1 四档对比度与半透明 Alpha 合成、在 OKLCH 空间一键微调达标、模拟红/绿/蓝/全色盲视觉，并生成感知均匀的 50–950 色阶与 Tailwind v4/v3、CSS 变量、Design Tokens JSON 与 SVG 色卡。",
+        "在线取色与 HEX / RGB / HSL / CMYK 格式互转，内置 WCAG 2.1 对比度与 Alpha 合成校验、OKLCH 一键微调达标、4 类色盲模拟以及 50–950 设计色阶与 Tailwind / CSS Token 导出。",
     },
     keywords: [
-      "wcag",
-      "contrast",
-      "oklch",
-      "palette",
-      "color scale",
-      "对比度",
-      "无障碍",
-      "色阶",
-      "色盲模拟",
-      "cvd",
-      "tailwind colors",
-      "design tokens",
-      "a11y",
+      "颜色", "rgb", "hsl", "取色", "wcag", "contrast", "oklch", "palette",
+      "color scale", "对比度", "无障碍", "色阶", "色盲模拟", "cvd", "tailwind colors", "design tokens", "a11y",
     ],
     features: [
-      [
-        "WCAG 2.1 对比度与 Alpha 合成",
-        "Check AA/AAA contrast ratios with translucent alpha compositing and live UI component preview",
-        "contrast",
-      ],
-      [
-        "OKLCH 一键微调达标与色觉模拟",
-        "Auto-fix contrast via OKLCH binary search and simulate protanopia, deuteranopia, tritanopia & achromatopsia",
-        "cvd",
-      ],
-      [
-        "OKLCH 50–950 色阶与 Token 导出",
-        "Generate perceptually uniform 50–950 scales with accessible pairings matrix and Tailwind v4/v3, CSS, JSON & SVG export",
-        "palette",
-      ],
+      ["取色与 HEX / RGB / HSL / CMYK", "Color picker and HEX, RGB, HSL, CMYK conversion"],
+      ["WCAG 2.1 对比度与色盲模拟", "Check AA/AAA contrast with alpha compositing, OKLCH auto-fix, and 4 CVD simulations", "contrast"],
+      ["OKLCH 50–950 色阶与 Token 导出", "Generate perceptually uniform 50–950 scales and export Tailwind, CSS, JSON & SVG", "palette"],
     ],
   },
   {
@@ -418,16 +383,21 @@ export const TOOL_CATALOG: readonly ToolCatalogEntry[] = [
     id: "crypto",
     translationKey: "crypto",
     category: "security",
+    accepts: ["text", "file"],
     seo: {
-      title: "加密解密",
-      description: "在线 AES、DES、3DES、RC4、Rabbit 加密解密工具，支持自定义密钥、IV 与输出格式，本地计算。",
+      title: "加密解密与国密 SM2 / SM4 工具",
+      description:
+        "浏览器本地支持 AES、DES、3DES、RC4、Rabbit 对称加解密，并内置国密 SM2 密钥对与跨语言加解密/签验（C1C3C2/ASN.1 DER/SM3+ZA）及 SM4（ECB/CBC/CTR/GCM）。",
     },
-    keywords: ["加密", "解密", "aes", "des", "encrypt", "decrypt"],
+    keywords: [
+      "加密", "解密", "aes", "des", "encrypt", "decrypt",
+      "国密", "sm2", "sm4", "sm3", "gm", "c1c3c2", "c1c2c3", "bouncycastle", "sm4-gcm", "国密加解密",
+    ],
     features: [
-      ["AES", "AES 加密与解密"],
-      ["DES / 3DES", "DES 与 Triple DES"],
-      ["RC4 / Rabbit", "流加密算法"],
-      ["加密解密", "密钥、IV 与输出格式"],
+      ["AES / DES / 3DES", "AES, DES, 3DES, RC4 and Rabbit symmetric encryption"],
+      ["SM2 密钥对与公钥格式", "Generate SM2 keypairs and convert 04/02·03/rawXY public keys", "sm2-keypair"],
+      ["SM2 加解密与数字签名", "Cross-language SM2 cipher (C1C3C2/DER) and SM3+ZA sign/verify", "sm2-cipher"],
+      ["SM4 国密对称加密", "SM4 ECB, CBC, CTR and RFC 8998 GCM authenticated encryption", "sm4"],
     ],
   },
   {
@@ -627,18 +597,20 @@ export const TOOL_CATALOG: readonly ToolCatalogEntry[] = [
     translationKey: "hash",
     category: "security", accepts: ["text", "file"],
     seo: {
-      title: "哈希计算",
-      description: "在线哈希计算工具，支持 MD5、SHA-1、SHA-2、SHA-3、BLAKE2、BLAKE3、xxHash、SM3、CRC32，支持文本与大文件。",
+      title: "哈希计算与口令慢哈希（Argon2 / Bcrypt / KDF）",
+      description:
+        "浏览器本地计算 MD5、SHA-1/2/3、BLAKE2/3、xxHash、SM3、CRC32 文本与大文件摘要，并内置 Argon2id、Bcrypt、Scrypt、PBKDF2 与 HKDF 口令慢哈希生成、参数拆解与离线验密。",
     },
-    keywords: ["哈希", "散列", "摘要", "校验和", "checksum", "md5", "sha1", "sha256", "sha512", "blake3", "xxhash", "xxhash64", "xxhash3", "xxh64", "xxh3", "crc32"],
+    keywords: [
+      "哈希", "散列", "摘要", "校验和", "checksum", "md5", "sha1", "sha256", "sha512",
+      "blake3", "xxhash", "xxhash64", "xxhash3", "crc32", "sm3",
+      "argon2", "argon2id", "bcrypt", "scrypt", "pbkdf2", "hkdf", "kdf", "phc", "慢哈希", "口令哈希",
+    ],
     features: [
-      ["MD5", "MD5 摘要与校验"],
-      ["SHA-1", "SHA1 哈希"],
-      ["SHA-2", "SHA-224 / SHA-256 / SHA-384 / SHA-512", "sha2"],
-      ["SHA-3", "SHA3 与 Keccak", "sha3"],
-      ["BLAKE3", "BLAKE3 高性能密码学哈希", "blake3"],
-      ["xxHash64 / xxHash3", "xxHash32 / xxHash64 / xxHash3 / xxHash128 极速校验", "xxhash64"],
-      ["CRC32", "CRC32 校验和"],
+      ["MD5 / SHA-2 / SHA-3 / SM3", "MD5, SHA-1, SHA-256/512, SHA-3, SM3 and CRC32 text & file digests", "sha2"],
+      ["BLAKE3 / xxHash", "High-speed BLAKE3 and xxHash32/64/3/128 checksums", "blake3"],
+      ["Argon2id / Bcrypt 慢哈希", "Offline Argon2, Bcrypt ($2a$/$2b$) password hashing and verification", "argon2"],
+      ["Scrypt / PBKDF2 / HKDF", "Key derivation functions and PHC parameter inspector", "scrypt"],
     ],
   },
   {
@@ -685,29 +657,6 @@ export const TOOL_CATALOG: readonly ToolCatalogEntry[] = [
       ["环境变量", "Template variables in URL and body"],
       ["cURL", "Import and export cURL"],
       ["响应分析", "Status, headers and timing"],
-    ],
-  },
-  {
-    id: "id-toolkit",
-    translationKey: "idToolkit",
-    category: "security",
-    accepts: ["text"],
-    seo: {
-      title: "现代分布式 ID 全家桶与时间戳反解器",
-      description:
-        "浏览器本地批量生成 UUID v7/v6/v4/v3/v5、单调递增 ULID、无模偏差 NanoID 与严格 BigInt 64 位 Snowflake 雪花 ID，并反解内嵌时间戳、位段结构与 UUID v1 ⇄ v6 无损互转。",
-    },
-    keywords: [
-      "uuid", "uuid v7", "uuid v6", "uuid v5", "uuid v3", "rfc 9562",
-      "ulid", "nanoid", "snowflake", "雪花算法", "雪花id", "分布式id",
-      "唯一id", "时间戳反解", "id parser", "id decoder", "id toolkit",
-    ],
-    features: [
-      ["UUID v7 / v6 / v3 / v5", "RFC 9562 time-ordered UUID v7/v6 and deterministic namespace v3/v5", "uuid-v7"],
-      ["ULID (单调递增)", "26-char Crockford Base32 ULID with monotonic same-ms ordering", "ulid"],
-      ["NanoID (无偏采样)", "Unbiased rejection-sampled NanoID with custom alphabet & entropy estimator", "nanoid"],
-      ["Snowflake 64 位雪花 ID", "Strict BigInt 64-bit Snowflake generator with Twitter/Discord/custom epochs", "snowflake"],
-      ["ID 解析与时间戳反解", "Auto-detect UUID/ULID/Snowflake, decode timestamps & convert UUID v1 <-> v6", "inspect"],
     ],
   },
   {
@@ -876,52 +825,6 @@ export const TOOL_CATALOG: readonly ToolCatalogEntry[] = [
     ],
   },
   {
-    id: "jwt-cert-studio",
-    translationKey: "jwtCertStudio",
-    category: "security",
-    accepts: ["text", "file"],
-    seo: {
-      title: "JWT 签发验签与 X.509 自签名证书 / CSR 工坊",
-      description:
-        "浏览器本地基于 Web Crypto 与 @peculiar/x509 生成 RSA / ECDSA / Ed25519 密钥对、PKCS#8/SPKI/JWK/JWKS 互转与 RFC 7638 Thumbprint、签发含 SAN 的 X.509 自签名证书与 CSR，并支持 HS/RS/PS/ES/EdDSA JWT 签发与验签。",
-    },
-    keywords: [
-      "jwt sign",
-      "jwt verify",
-      "jwt 签发",
-      "jwt 验签",
-      "x509",
-      "self-signed cert",
-      "自签名证书",
-      "csr",
-      "pkcs10",
-      "pkcs8",
-      "spki",
-      "jwk",
-      "jwks",
-      "rfc7638",
-      "ed25519",
-      "san",
-    ],
-    features: [
-      [
-        "密钥对生成与 JWK / PEM 互转",
-        "Generate RSA (2048/4096), ECDSA (P-256/P-384), and Ed25519 keys; convert PKCS#8, SPKI, JWK, JWKS with RFC 7638 thumbprints",
-        "keypair",
-      ],
-      [
-        "X.509 自签名证书与 PKCS#10 CSR",
-        "Issue local HTTPS self-signed X.509 certificates and CSRs with DNS/IPv4/IPv6 SANs, BasicConstraints, KeyUsage, and EKU",
-        "cert",
-      ],
-      [
-        "JWT 签名签发与公私钥验签",
-        "Sign and verify HS256/384/512, RS256/384/512, PS256/384/512, ES256/384, and EdDSA tokens with JWKS kid & X.509 cert extraction",
-        "jwt-verify",
-      ],
-    ],
-  },
-  {
     id: "doc-markdown-converter",
     translationKey: "docMarkdownConverter",
     category: "text",
@@ -1064,23 +967,6 @@ export const TOOL_CATALOG: readonly ToolCatalogEntry[] = [
       ["密码生成", "Secure random password"],
       ["口令短语", "Readable passphrase", "passphrase"],
       ["密码强度", "Entropy and strength"],
-    ],
-  },
-  {
-    id: "password-hash",
-    translationKey: "passwordHash",
-    category: "security", accepts: ["text"],
-    seo: {
-      title: "口令慢哈希与密钥派生",
-      description: "浏览器本地离线生成与验密 Argon2id、Bcrypt ($2a$/$2b$)、Scrypt、PBKDF2 与 HKDF，拆解 PHC 哈希参数并实测本地耗时。",
-    },
-    keywords: ["argon2", "argon2id", "argon2i", "argon2d", "bcrypt", "scrypt", "pbkdf2", "hkdf", "kdf", "phc", "慢哈希", "口令哈希", "密钥派生", "验密"],
-    features: [
-      ["Argon2id / Argon2", "Argon2id / Argon2i / Argon2d PHC 生成与验密", "argon2id"],
-      ["Bcrypt ($2a$ / $2b$)", "Bcrypt 慢哈希生成与 $2a$/$2b$/$2y$ 校验", "bcrypt"],
-      ["Scrypt / PBKDF2", "Scrypt 与 PBKDF2 (SHA-256 / SHA-512) 密钥派生", "scrypt"],
-      ["HKDF", "RFC 5869 HKDF-SHA256 / SHA-512 密钥扩展", "hkdf"],
-      ["哈希参数拆解与验密", "解析 PHC / Bcrypt 编码串并离线验证口令", "verify"],
     ],
   },
   {
@@ -1328,15 +1214,20 @@ export const TOOL_CATALOG: readonly ToolCatalogEntry[] = [
     id: "uuid",
     translationKey: "uuid",
     category: "security",
+    accepts: ["text"],
     seo: {
-      title: "UUID 生成器",
-      description: "在线 UUID 生成器，支持 v1、v4、v7 与批量生成。",
+      title: "UUID 与分布式 ID 生成及时间戳反解",
+      description:
+        "浏览器本地批量生成 UUID v7/v6/v4/v3/v5/v1、单调递增 ULID、无偏 NanoID 与 64 位 Snowflake 雪花 ID，并支持反解内嵌时间戳、位段结构与 UUID v1 ⇄ v6 互转。",
     },
-    keywords: ["guid"],
+    keywords: [
+      "guid", "uuid", "uuid v7", "uuid v6", "uuid v5", "uuid v3", "rfc 9562",
+      "ulid", "nanoid", "snowflake", "雪花算法", "雪花id", "分布式id", "时间戳反解", "id decoder",
+    ],
     features: [
-      ["UUID v4", "Random UUID"],
-      ["UUID v1 / v7", "Time based UUID"],
-      ["批量 UUID", "Generate multiple identifiers"],
+      ["UUID v1 / v4 / v6 / v7 / v3 / v5", "Classic & RFC 9562 time-ordered and namespace UUID generation", "v7"],
+      ["ULID / NanoID / Snowflake", "Monotonic ULID, unbiased NanoID, and BigInt 64-bit Snowflake IDs", "ulid"],
+      ["ID 解析与时间戳反解", "Decode embedded timestamps and bit layouts from UUID, ULID, and Snowflake IDs", "decode"],
     ],
   },
   {
@@ -1421,58 +1312,6 @@ export const TOOL_CATALOG: readonly ToolCatalogEntry[] = [
     ],
   },
   {
-    id: "gm-crypto",
-    translationKey: "gmCrypto",
-    category: "security",
-    accepts: ["text", "file"],
-    seo: {
-      title: "国密算法联调工具箱（SM2 / SM4）",
-      description:
-        "浏览器本地离线生成 SM2 密钥对与公钥压缩展开互转（04 未压缩 / 02·03 压缩 / 裸 X||Y），支持 SM2 跨语言加解密（C1C3C2 / C1C2C3 / 04 前缀开关 / ASN.1 DER）、SM2 数字签名验签（SM3+ZA / 自定义 userId）以及 SM4 对称加密（ECB / CBC / CTR / RFC 8998 GCM）。",
-    },
-    keywords: [
-      "国密",
-      "sm2",
-      "sm4",
-      "sm3",
-      "gm",
-      "gm/t",
-      "c1c3c2",
-      "c1c2c3",
-      "bouncycastle",
-      "gmsm",
-      "asn.1",
-      "sm4-gcm",
-      "rfc 8998",
-      "国密加解密",
-      "国密签名",
-      "公钥压缩",
-      "gm crypto",
-    ],
-    features: [
-      [
-        "SM2 密钥对与公钥格式互转",
-        "CSPRNG SM2 keypair generation, private-to-public derivation & 04/02·03/rawXY lossless conversion",
-        "sm2-keypair",
-      ],
-      [
-        "SM2 跨语言加解密",
-        "SM2 encrypt & decrypt with C1C3C2/C1C2C3, optional 04 prefix, Hex/Base64 and ASN.1 DER",
-        "sm2-cipher",
-      ],
-      [
-        "SM2 数字签名与验签",
-        "SM2 sign & verify with SM3+ZA preprocessing, custom userId, raw r||s and ASN.1 DER",
-        "sm2-sign",
-      ],
-      [
-        "SM4 对称加密（ECB/CBC/CTR/GCM）",
-        "SM4 block cipher supporting ECB, CBC, CTR and RFC 8998 GCM authenticated encryption with AAD",
-        "sm4",
-      ],
-    ],
-  },
-  {
     id: "cjk-text-polisher",
     translationKey: "cjkTextPolisher",
     category: "text",
@@ -1520,7 +1359,7 @@ export const TOOL_CATALOG: readonly ToolCatalogEntry[] = [
   {
     id: "audio-studio",
     translationKey: "audioStudio",
-    category: "life",
+    category: "image",
     accepts: ["file"],
     seo: {
       title: "音频波形裁剪、格式转换与 FFT 频谱鉴真工具",
@@ -1573,17 +1412,12 @@ export const TOOL_CATALOG: readonly ToolCatalogEntry[] = [
     category: "developer",
     accepts: ["file", "text"],
     seo: {
-      title: "Parquet / Arrow 列式数据集秒开检视与 DuckDB SQL 分析台",
+      title: "Parquet 列式数据秒开查看器与格式互转",
       description:
-        "纯浏览器离线列式数据工作台：首屏零 WASM 纯 JS 秒开预览 Parquet、深度体检 Schema 与 RowGroup 压缩统计、双向互转 CSV/JSONL/JSON/Excel，并按需懒加载单线程 DuckDB-WASM 本地执行 Parquet / Arrow 分析型 SQL。",
+        "纯浏览器零 WASM 秒开预览 Parquet 列式数据集，检视 Schema 与 RowGroup 压缩统计，支持 Parquet 与 CSV / JSONL / JSON / Excel 双向互转，并一键送往站内 SQL 沙盒进行关联查询。",
     },
     keywords: [
       "parquet",
-      "arrow",
-      "ipc",
-      "feather",
-      "duckdb",
-      "duckdb-wasm",
       "hyparquet",
       "列式存储",
       "数据集预览",
@@ -1596,7 +1430,6 @@ export const TOOL_CATALOG: readonly ToolCatalogEntry[] = [
       "schema",
       "huggingface",
       "parquet viewer",
-      "parquet sql",
     ],
     features: [
       [
@@ -1611,13 +1444,8 @@ export const TOOL_CATALOG: readonly ToolCatalogEntry[] = [
       ],
       [
         "Parquet ⇄ CSV / JSONL / JSON / Excel 互转",
-        "Export Parquet slices to CSV/JSONL/JSON/XLSX or convert CSV/JSONL/JSON into standard Parquet with custom column types",
+        "Export Parquet slices to CSV/JSONL/JSON/XLSX or convert CSV/JSONL/JSON into standard Parquet, plus 1-click SQL Sandbox handoff",
         "convert",
-      ],
-      [
-        "按需 DuckDB-WASM 本地分析 SQL",
-        "Lazy-loaded single-thread DuckDB-WASM SQL workbench for Parquet and Arrow IPC files with SUMMARIZE and audit templates",
-        "sql",
       ],
     ],
   },
@@ -1910,57 +1738,6 @@ export const TOOL_CATALOG: readonly ToolCatalogEntry[] = [
         "接口端点浏览器与 cURL 联调",
         "Searchable API endpoint catalog with synthesized JSON request/response payloads, cURL snippets, and 1-click tool handoffs",
         "endpoints",
-      ],
-    ],
-  },
-  {
-    id: "ssh-age-crypto",
-    translationKey: "sshAgeCrypto",
-    category: "security",
-    accepts: ["text", "file"],
-    seo: {
-      title: "SSH 密钥对生成互转与 Age 现代本地加密工作台",
-      description:
-        "100% 浏览器本地离线生成 Ed25519 / ECDSA / RSA SSH 密钥对，在 OpenSSH、SPKI PEM、PKCS#8 PEM 与 JWK 间无损互转并计算 SHA-256、MD5、JWK Thumbprint 与 Drunken Bishop Randomart 指纹；内置现代 age 经典 X25519 与后量子混合文本/文件加解密。",
-    },
-    keywords: [
-      "ssh",
-      "ssh-keygen",
-      "ed25519",
-      "ecdsa",
-      "rsa",
-      "openssh",
-      "pem",
-      "pkcs8",
-      "spki",
-      "jwk",
-      "fingerprint",
-      "randomart",
-      "age",
-      "age-encryption",
-      "x25519",
-      "ml-kem",
-      "post-quantum",
-      "SSH密钥",
-      "密钥转换",
-      "公钥指纹",
-      "本地文件加密",
-    ],
-    features: [
-      [
-        "SSH 密钥对离线生成",
-        "Offline Ed25519, ECDSA (P-256/P-384/P-521), and RSA (2048/4096) SSH keypair generator with OpenSSH, PEM, JWK, fingerprints & Randomart",
-        "ssh-keygen",
-      ],
-      [
-        "SSH / PEM / JWK 互转与指纹体检",
-        "Auto-detect and losslessly convert between OpenSSH, SPKI/PKCS#8 PEM, and JWK with SHA-256, MD5, RFC 7638 Thumbprint & Drunken Bishop Randomart",
-        "ssh-convert",
-      ],
-      [
-        "Age 现代本地加解密",
-        "Classic X25519 (age1...) & post-quantum hybrid (age1pq1...) keypair manager plus recipient/passphrase ASCII Armor text & local file encryption",
-        "age-crypto",
       ],
     ],
   },

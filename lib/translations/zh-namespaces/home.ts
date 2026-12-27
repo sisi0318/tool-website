@@ -3,7 +3,7 @@ export const zhHome = {
   mascotName: "小栈",
   mascotDescription: "帮你处理日常小事",
   mascotAlt: "工具站小助手小栈：奶油白蓬松短发、芯片发夹和抹茶绿连帽外套，抱着终端平板并举起触控笔，以深森林绿手绘线稿和平涂绘制。",
-  eyebrow: "95个实用工具，打开就能用",
+  eyebrow: "89个实用工具，打开就能用",
   titlePrefix: "文字、图片、文件，",
   titleHighlight: "常用处理都在这里",
   description: "格式化 JSON、压缩图片、转换文件，常用工具随取随用。把重复操作串成流程，一次搭好，下次直接用。",

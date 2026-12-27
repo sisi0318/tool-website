@@ -49,4 +49,6 @@ export const zhHash = {
   removeFile: "移除文件",
   fileTooBig: "文件过大，最大支持100MB",
   cancel: "取消",
+  modeStandard: "标准哈希",
+  modePasswordHash: "口令慢哈希与 KDF",
 }

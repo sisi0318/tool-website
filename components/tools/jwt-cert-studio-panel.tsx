@@ -326,7 +326,13 @@ function ArtifactBlock({
   )
 }
 
-export default function JwtCertStudioPage() {
+export function JwtCertStudioPanel({
+  embedded = false,
+  onInspectCertificate,
+}: {
+  embedded?: boolean
+  onInspectCertificate?: (pem: string) => void
+}) {
   const t = useTranslations("jwtCertStudio", zhJwtCertStudio)
   const runtimeParams = useToolRuntimeParams()
   const isToolActive = useToolActivity()
@@ -497,13 +503,24 @@ export default function JwtCertStudioPage() {
     }
   }, [isToolActive, supersedeActiveTask])
 
+  const handleInspectCertificate = useCallback(
+    (pem: string) => {
+      if (onInspectCertificate) {
+        onInspectCertificate(pem)
+      } else {
+        openInTool("certificate", pem, t("title"))
+      }
+    },
+    [onInspectCertificate, openInTool, t],
+  )
+
   // Sync URL ?feature= parameter from workspace search
   useEffect(() => {
     const feature = runtimeParams?.feature?.toLowerCase().trim()
     if (!feature) return
     if (feature === "keypair" || feature.includes("jwk") || feature.includes("密钥")) {
       setActiveTab("keypair")
-    } else if (feature === "cert" || feature.includes("csr") || feature.includes("证书")) {
+    } else if (feature === "cert" || feature.includes("x509") || feature.includes("csr") || feature.includes("证书")) {
       setActiveTab("cert")
     } else if (feature === "jwt-sign" || feature.includes("签发")) {
       setActiveTab("jwt")
@@ -1114,7 +1131,7 @@ export default function JwtCertStudioPage() {
   const isBusy = runningTask !== null
 
   return (
-    <div className="mx-auto max-w-7xl px-1 py-2 sm:px-3">
+    <div className={embedded ? "mx-auto max-w-7xl px-1 pb-2 sm:px-3" : "mx-auto max-w-7xl px-1 py-2 sm:px-3"}>
       {/* Header */}
       <section className="mb-4 flex flex-wrap items-start justify-between gap-3 sm:mb-6">
         <div className="flex items-start gap-3">
@@ -1601,7 +1618,7 @@ export default function JwtCertStudioPage() {
                             variant="ghost"
                             size="sm"
                             className="h-7 gap-1 px-2 text-xs"
-                            onClick={() => openInTool("certificate", kpResult.spkiPem!, t("title"))}
+                            onClick={() => handleInspectCertificate(kpResult.spkiPem!)}
                           >
                             <ExternalLink className="h-3.5 w-3.5" />
                             {t("openInCertificateViewer")}
@@ -2239,9 +2256,7 @@ export default function JwtCertStudioPage() {
                           variant="outline"
                           size="sm"
                           className="h-8 gap-1.5 text-xs"
-                          onClick={() =>
-                            openInTool("certificate", certResult.certificatePem!, t("title"))
-                          }
+                          onClick={() => handleInspectCertificate(certResult.certificatePem!)}
                         >
                           <ExternalLink className="h-3.5 w-3.5" />
                           {t("openInCertificateViewer")}
@@ -2350,7 +2365,7 @@ export default function JwtCertStudioPage() {
                             variant="ghost"
                             size="sm"
                             className="h-7 gap-1 px-2 text-xs"
-                            onClick={() => openInTool("certificate", certResult.csrPem!, t("title"))}
+                            onClick={() => handleInspectCertificate(certResult.csrPem!)}
                           >
                             <ExternalLink className="h-3.5 w-3.5" />
                             {t("openInCertificateViewer")}

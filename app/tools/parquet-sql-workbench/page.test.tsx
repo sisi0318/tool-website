@@ -4,13 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import ParquetSqlWorkbenchPage from "./page"
 import { findPrimaryField } from "@/components/tool-route-bar"
 import { ToolRuntimeParamsProvider } from "@/components/tool-runtime-params"
-import { DuckDbWorkbenchSession } from "@/lib/parquet-sql-workbench-client"
-import { buildSampleParquetBytes } from "@/lib/parquet-sql-workbench-tools"
 import { toolTransfers } from "@/lib/tool-transfer"
 import { zh } from "@/lib/translations/zh"
 
+const pushMock = vi.fn()
+
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
+  useRouter: () => ({ push: pushMock, replace: vi.fn(), prefetch: vi.fn() }),
   usePathname: () => "/tools/parquet-sql-workbench",
 }))
 
@@ -37,6 +37,7 @@ function renderInMain(node: React.ReactNode) {
 const origTextEncoderEncode = TextEncoder.prototype.encode
 
 beforeEach(() => {
+  pushMock.mockReset()
   // jsdom uses Node's TextEncoder whose output fails `instanceof jsdom.Uint8Array` inside hyparquet-writer.
   // Wrap encode() in tests so returned bytes belong to the active jsdom realm.
   vi.spyOn(TextEncoder.prototype, "encode").mockImplementation(function (
@@ -71,16 +72,11 @@ afterEach(() => {
 })
 
 describe("ParquetSqlWorkbenchPage", () => {
-  it("supports ?feature= deep linking across all 4 modes and never initializes DuckDB automatically", () => {
-    const initSpy = vi
-      .spyOn(DuckDbWorkbenchSession.prototype, "initialize")
-      .mockResolvedValue({ variant: "eh", version: "1.32.0" })
-
+  it("supports ?feature= deep linking across all 3 pure-JS modes with a single data-primary-input each", () => {
     const cases: Array<{ feature: string; expectedTabText: string }> = [
       { feature: "preview", expectedTabText: "秒开预览" },
       { feature: "schema", expectedTabText: "Schema 与体检" },
       { feature: "convert", expectedTabText: "双向互转" },
-      { feature: "sql", expectedTabText: "本地 SQL 分析" },
     ]
 
     for (const item of cases) {
@@ -99,16 +95,9 @@ describe("ParquetSqlWorkbenchPage", () => {
 
       unmount()
     }
-
-    // Even mounting directly on ?feature=sql must NOT initialize DuckDB automatically
-    expect(initSpy).not.toHaveBeenCalled()
   })
 
   it("loads built-in sample Parquet, renders preview & schema/RowGroups, and keeps existing dataset when an invalid file is dropped", async () => {
-    const initSpy = vi
-      .spyOn(DuckDbWorkbenchSession.prototype, "initialize")
-      .mockResolvedValue({ variant: "eh", version: "1.32.0" })
-
     renderInMain(<ParquetSqlWorkbenchPage />)
 
     // Click top-bar sample loader
@@ -141,9 +130,6 @@ describe("ParquetSqlWorkbenchPage", () => {
       expect(screen.getByText("RowGroup #2")).toBeInTheDocument()
       expect(screen.getByText("tool_station")).toBeInTheDocument()
     })
-
-    // Zero WASM: DuckDB still untouched
-    expect(initSpy).not.toHaveBeenCalled()
   })
 
   it("rejects incoming raw Blob with empty or non-parquet MIME without clearing loaded dataset", async () => {
@@ -178,62 +164,29 @@ describe("ParquetSqlWorkbenchPage", () => {
     expect(screen.getByText("sample-telemetry.parquet")).toBeInTheDocument()
   })
 
-  it("only initializes DuckDB on explicit user click, runs SQL, resets stale SQL result on dataset change, and uses distinct SendToMenu sources", async () => {
-    const initSpy = vi
-      .spyOn(DuckDbWorkbenchSession.prototype, "initialize")
-      .mockResolvedValue({ variant: "eh", version: "1.32.0" })
-    const mountSpy = vi
-      .spyOn(DuckDbWorkbenchSession.prototype, "mountDataset")
-      .mockResolvedValue({ columns: [{ name: "event_id", type: "INTEGER" }] })
-    const querySpy = vi.spyOn(DuckDbWorkbenchSession.prototype, "executeQuery").mockResolvedValue({
-      columns: [
-        { name: "service", type: "VARCHAR" },
-        { name: "row_count", type: "BIGINT" },
-      ],
-      rows: [{ service: "api-gateway", row_count: BigInt(4) }],
-      rowCount: 1,
-      truncated: false,
-      truncatedReason: null,
-      elapsedMs: 12,
-    })
-
+  it("exports loaded Parquet directly to /tools/sql-data-sandbox via one-click handoff button", async () => {
     renderInMain(<ParquetSqlWorkbenchPage />)
 
-    // Load sample dataset and capture Preview SendToMenu aria-label
     fireEvent.click(screen.getAllByRole("button", { name: "加载内置示例数据集" })[0]!)
     await waitFor(() => {
       expect(screen.getByText("sample-telemetry.parquet")).toBeInTheDocument()
     })
+
     const previewSendTo = screen.getByRole("button", { name: /parquet-preview-csv/i })
     expect(previewSendTo).toBeInTheDocument()
 
-    // Switch to SQL tab -> still must NOT initialize DuckDB
-    activateTab(screen.getByRole("tab", { name: "本地 SQL 分析" }))
-    expect(initSpy).not.toHaveBeenCalled()
-
-    // Click Run SQL -> initializes DuckDB on demand and displays result + distinct SendToMenu
-    fireEvent.click(screen.getByRole("button", { name: "执行 SQL" }))
+    // Click one-click "Open in SQL Sandbox" button
+    fireEvent.click(screen.getByRole("button", { name: "在 SQL 沙盒中查询" }))
     await waitFor(() => {
-      expect(initSpy).toHaveBeenCalledTimes(1)
-      expect(mountSpy).toHaveBeenCalledTimes(1)
-      expect(querySpy).toHaveBeenCalledTimes(1)
-      expect(screen.getByText("api-gateway")).toBeInTheDocument()
+      expect(pushMock).toHaveBeenCalledTimes(1)
     })
-    const sqlSendTo = screen.getByRole("button", { name: /parquet-sql-result/i })
-    expect(sqlSendTo).toBeInTheDocument()
-    expect(sqlSendTo.getAttribute("aria-label")).not.toBe(previewSendTo.getAttribute("aria-label"))
 
-    // Load a new valid Parquet file -> stale SQL result must be cleared
-    const anotherFile = new File([buildSampleParquetBytes()], "second-dataset.parquet", {
-      type: "application/vnd.apache.parquet",
-    })
-    const mainFileInput = document.querySelectorAll('input[type="file"]')[0] as HTMLInputElement
-    fireEvent.change(mainFileInput, { target: { files: [anotherFile] } })
-
-    await waitFor(() => {
-      expect(screen.getByText("second-dataset.parquet")).toBeInTheDocument()
-      expect(screen.queryByText("api-gateway")).not.toBeInTheDocument()
-    })
+    const handoffUrl = String(pushMock.mock.calls[0]?.[0] ?? "")
+    expect(handoffUrl).toMatch(/^\/tools\/sql-data-sandbox#handoff=/)
+    const handoffId = decodeURIComponent(handoffUrl.split("#handoff=")[1] ?? "")
+    const transfer = toolTransfers.take(handoffId)
+    expect(transfer?.value).toBeInstanceOf(File)
+    expect((transfer?.value as File).name).toBe("sample-telemetry-export.csv")
   })
 
   it("converts CSV to Parquet in Convert tab and loads the generated Parquet back into preview", async () => {
@@ -268,7 +221,7 @@ describe("ParquetSqlWorkbenchPage", () => {
     })
   })
 
-  it("exports loaded Parquet to CSV in Convert tab with distinct SendToMenu source and opens BigInt cell detail dialog", async () => {
+  it("exports loaded Parquet to CSV in Convert tab with distinct SendToMenu source, SQL Sandbox handoff, and BigInt cell detail dialog", async () => {
     renderInMain(<ParquetSqlWorkbenchPage />)
 
     fireEvent.click(screen.getAllByRole("button", { name: "加载内置示例数据集" })[0]!)
@@ -291,6 +244,13 @@ describe("ParquetSqlWorkbenchPage", () => {
       expect(screen.getByRole("button", { name: /parquet-convert-text/i })).toBeInTheDocument()
       expect(screen.getByRole("link", { name: "下载文件" })).toBeInTheDocument()
     })
+
+    // Export panel also provides a direct SQL Sandbox handoff button
+    const sqlButtons = screen.getAllByRole("button", { name: "在 SQL 沙盒中查询" })
+    expect(sqlButtons.length).toBeGreaterThanOrEqual(2)
+    fireEvent.click(sqlButtons[sqlButtons.length - 1]!)
+    expect(pushMock).toHaveBeenCalledTimes(1)
+    expect(String(pushMock.mock.calls[0]?.[0] ?? "")).toMatch(/^\/tools\/sql-data-sandbox#handoff=/)
   })
 
   it("rejects spoofed MIME or invalid tabular file upload in Convert tab without corrupting existing draft", async () => {

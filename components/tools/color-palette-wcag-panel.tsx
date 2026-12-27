@@ -128,20 +128,27 @@ function cvdDescKey(type: CvdType): string {
   return `cvd_${type}Desc`
 }
 
-export default function ColorPaletteWcagPage() {
+export function ColorPaletteWcagPanel({
+  embedded = false,
+  initialColor,
+}: {
+  embedded?: boolean
+  initialColor?: string
+}) {
   const t = useTranslations("colorPaletteWcag", zhColorPaletteWcag)
   const { toast } = useToast()
   const runtimeParams = useToolRuntimeParams()
 
+  const validInitialColor = initialColor && tryParseColorValue(initialColor) ? initialColor : null
   const [activeTab, setActiveTab] = useState<MainTab>("contrast")
 
   // Tab 1: WCAG Contrast & CVD state
-  const [fgInput, setFgInput] = useState("#5eb07c")
+  const [fgInput, setFgInput] = useState(() => validInitialColor ?? "#5eb07c")
   const [bgInput, setBgInput] = useState("#ffffff")
   const [canvasInput, setCanvasInput] = useState("#ffffff")
 
   // Tab 2: OKLCH 50-950 Scale state
-  const [brandInput, setBrandInput] = useState("#1b6b3a")
+  const [brandInput, setBrandInput] = useState(() => validInitialColor ?? "#1b6b3a")
   const [tokenName, setTokenName] = useState("matcha")
   const [anchorInput, setAnchorInput] = useState(true)
   const [chromaRetention, setChromaRetention] = useState(1.0)
@@ -436,29 +443,35 @@ export default function ColorPaletteWcagPage() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 px-4 py-6">
+    <div className={embedded ? "space-y-5" : "mx-auto max-w-6xl space-y-6 px-4 py-6"}>
       {/* Page header */}
-      <header className="space-y-3">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1.5">
-            <h1 className="flex items-center gap-2.5 text-2xl font-bold tracking-tight text-[var(--md-sys-color-on-surface)] sm:text-3xl">
-              <Contrast className="h-7 w-7 shrink-0 text-[var(--md-sys-color-primary)]" />
-              {t("title")}
-            </h1>
-            <p className="max-w-3xl text-sm text-[var(--md-sys-color-on-surface-variant)]">
-              {t("subtitle")}
-            </p>
+      {embedded ? (
+        <p className="max-w-3xl text-sm text-[var(--md-sys-color-on-surface-variant)]">
+          {t("subtitle")}
+        </p>
+      ) : (
+        <header className="space-y-3">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1.5">
+              <h1 className="flex items-center gap-2.5 text-2xl font-bold tracking-tight text-[var(--md-sys-color-on-surface)] sm:text-3xl">
+                <Contrast className="h-7 w-7 shrink-0 text-[var(--md-sys-color-primary)]" />
+                {t("title")}
+              </h1>
+              <p className="max-w-3xl text-sm text-[var(--md-sys-color-on-surface-variant)]">
+                {t("subtitle")}
+              </p>
+            </div>
+            <Link
+              href="/tools/color"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-3.5 py-1.5 text-xs font-medium text-[var(--md-sys-color-primary)] transition-colors hover:bg-[var(--md-sys-color-surface-container)]"
+            >
+              <Palette className="h-3.5 w-3.5" />
+              {t("colorPickerCrossLink")}
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
           </div>
-          <Link
-            href="/tools/color"
-            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-3.5 py-1.5 text-xs font-medium text-[var(--md-sys-color-primary)] transition-colors hover:bg-[var(--md-sys-color-surface-container)]"
-          >
-            <Palette className="h-3.5 w-3.5" />
-            {t("colorPickerCrossLink")}
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
-        </div>
-      </header>
+        </header>
+      )}
 
       <Tabs
         value={activeTab}

@@ -1,12 +1,15 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { takeInputFiles } from "@/lib/file-input"
 import { FileUp, ShieldCheck } from "lucide-react"
 
+import { JwtCertStudioPanel } from "@/components/tools/jwt-cert-studio-panel"
 import { SendToMenu } from "@/components/tools/send-to-menu"
 import { UtilityWorkbench, workbenchError, type WorkbenchError } from "@/components/tools/utility-workbench"
+import { useToolRuntimeParams } from "@/components/tool-runtime-params"
 import { Button } from "@/components/ui/button"
+import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control"
 import { useTranslations } from "@/hooks/use-translations"
 import { zhCertificateTools } from "@/lib/translations/zh-namespaces/certificateTools"
 import { inspectCryptoMaterial } from "@/lib/certificate-tools"
@@ -19,9 +22,29 @@ import {
 
 const SAMPLE = JSON.stringify({ kty: "EC", crv: "P-256", kid: "signing-key", use: "sig", alg: "ES256", x: "f83OJ3D2xF4", y: "x_FEzRu9m36" }, null, 2)
 
-export default function CertificatePage() {
+type CertificatePageMode = "inspect" | "studio"
+
+function isStudioFeature(feature?: string): boolean {
+  const normalized = feature?.toLowerCase().trim()
+  if (!normalized) return false
+  return (
+    normalized.includes("keypair") ||
+    normalized.includes("jwk") ||
+    normalized.includes("x509") ||
+    normalized.includes("cert") ||
+    normalized.includes("csr") ||
+    normalized.includes("jwt") ||
+    normalized.includes("studio") ||
+    normalized.includes("密钥") ||
+    normalized.includes("证书") ||
+    normalized.includes("签发") ||
+    normalized.includes("验签")
+  )
+}
+
+function CertificateInspectView({ initialInput }: { initialInput?: string }) {
   const t = useTranslations("certificateTools", zhCertificateTools)
-  const [input, setInput] = useState("")
+  const [input, setInput] = useState(() => initialInput ?? "")
   const [output, setOutput] = useState("")
   const [error, setError] = useState<string | WorkbenchError>("")
   const [running, setRunning] = useState(false)
@@ -82,5 +105,55 @@ export default function CertificatePage() {
       )}
       footer={<p className="text-xs leading-5 text-[var(--md-sys-color-on-surface-variant)]">{t("privacyNote")}</p>}
     />
+  )
+}
+
+export default function CertificatePage() {
+  const t = useTranslations("certificateTools", zhCertificateTools)
+  const runtimeParams = useToolRuntimeParams()
+  const [pageMode, setPageMode] = useState<CertificatePageMode>(() =>
+    isStudioFeature(runtimeParams?.feature) ? "studio" : "inspect",
+  )
+  const [inspectorSeed, setInspectorSeed] = useState<string | undefined>(undefined)
+
+  useEffect(() => {
+    const raw = runtimeParams?.feature?.trim()
+    if (!raw) return
+    if (isStudioFeature(raw)) {
+      setPageMode("studio")
+    } else if (raw.toLowerCase() === "inspect") {
+      setPageMode("inspect")
+    }
+  }, [runtimeParams?.feature])
+
+  return (
+    <div className="space-y-2">
+      <div className="mx-auto flex max-w-7xl justify-center px-1 pt-2 sm:px-3">
+        <SegmentedControl
+          value={pageMode}
+          onValueChange={(value) => {
+            setInspectorSeed(undefined)
+            setPageMode(value as CertificatePageMode)
+          }}
+          aria-label={t("title")}
+          className="grid w-full max-w-xl grid-cols-2"
+        >
+          <SegmentedControlItem value="inspect">{t("modeInspect")}</SegmentedControlItem>
+          <SegmentedControlItem value="studio">{t("modeStudio")}</SegmentedControlItem>
+        </SegmentedControl>
+      </div>
+
+      {pageMode === "inspect" ? (
+        <CertificateInspectView initialInput={inspectorSeed} />
+      ) : (
+        <JwtCertStudioPanel
+          embedded
+          onInspectCertificate={(pem) => {
+            setInspectorSeed(pem)
+            setPageMode("inspect")
+          }}
+        />
+      )}
+    </div>
   )
 }

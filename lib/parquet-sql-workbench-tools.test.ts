@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it } from "vitest"
 import { parquetMetadata, parquetReadObjects } from "hyparquet"
 import { compressors } from "hyparquet-compressors"
 import * as XLSX from "xlsx"
@@ -15,26 +15,21 @@ import {
   extractSchemaFields,
   filterAndSortRows,
   formatCellValue,
-  getDuckDbSqlTemplates,
   PARQUET_WORKBENCH_LIMITS,
   ParquetWorkbenchError,
   parseExportRowRange,
   parseTabularTextInput,
-  quoteDuckDbIdentifier,
   safeJsonStringify,
   SAMPLE_CSV_FOR_PARQUET,
   serializeRowsToCsv,
   serializeRowsToJson,
   serializeRowsToJsonl,
   unwrapIncomingDatasetInput,
-  validateArrowMagicBytes,
   validateDatasetFileMagic,
   validateParquetFile,
   validateParquetMagicBytes,
-  validateSqlInput,
   validateTabularTextFile,
 } from "./parquet-sql-workbench-tools"
-import { DuckDbWorkbenchSession, getDuckDbSingleThreadBundles } from "./parquet-sql-workbench-client"
 import type { ToolTransfer } from "./tool-transfer"
 import { en } from "./translations/en"
 import { zhParquetSqlWorkbench } from "./translations/zh-namespaces/parquetSqlWorkbench"
@@ -49,7 +44,7 @@ function makeTransfer(value: unknown, valueType: ToolTransfer["valueType"] = "by
 
 describe("parquet-sql-workbench-tools", () => {
   describe("file validation, MIME spoofing & magic bytes", () => {
-    it("accepts valid parquet and arrow extensions with generic or official MIME types", () => {
+    it("accepts valid parquet extensions with generic or official MIME types", () => {
       expect(validateParquetFile({ name: "sales.parquet", size: 1024, type: "" })).toBe("parquet")
       expect(
         validateParquetFile({
@@ -65,17 +60,9 @@ describe("parquet-sql-workbench-tools", () => {
           type: "application/vnd.apache.parquet",
         }),
       ).toBe("parquet")
-      expect(validateParquetFile({ name: "data.arrow", size: 2048, type: "" })).toBe("arrow")
-      expect(
-        validateParquetFile({
-          name: "stream.ipc",
-          size: 2048,
-          type: "application/vnd.apache.arrow.stream",
-        }),
-      ).toBe("arrow")
     })
 
-    it("rejects empty, oversized, spoofed MIME, and mismatched files", () => {
+    it("rejects empty, oversized, spoofed MIME, and unsupported files", () => {
       expect(() => validateParquetFile({ name: "empty.parquet", size: 0, type: "" })).toThrowError(
         ParquetWorkbenchError,
       )
@@ -111,12 +98,11 @@ describe("parquet-sql-workbench-tools", () => {
         ).toThrowError(/invalidFileType/)
       }
 
-      // Cross-format MIME vs extension mismatch
       expect(() =>
         validateParquetFile({
-          name: "mismatch.arrow",
+          name: "unsupported.arrow",
           size: 1024,
-          type: "application/vnd.apache.parquet",
+          type: "",
         }),
       ).toThrowError(/invalidFileType/)
     })
@@ -126,40 +112,21 @@ describe("parquet-sql-workbench-tools", () => {
       validateParquetMagicBytes(sample.slice(0, 16), sample.slice(-16), sample.byteLength)
 
       const validFile = new File([sample], "valid.parquet", { type: "application/octet-stream" })
-      expect(await validateDatasetFileMagic(validFile, "parquet")).toBe("parquet")
+      expect(await validateDatasetFileMagic(validFile)).toBe("parquet")
 
       // Truncated tail (head PAR1 only) must be rejected
       const badTail = new Uint8Array(sample)
       badTail[badTail.length - 1] = 0x30 // "PAR0"
       const badTailFile = new File([badTail], "bad-tail.parquet", { type: "" })
-      await expect(validateDatasetFileMagic(badTailFile, "parquet")).rejects.toThrowError(
+      await expect(validateDatasetFileMagic(badTailFile)).rejects.toThrowError(
         /invalidParquetMagic/,
       )
 
       // Plain text disguised as .parquet must be rejected
       const fakeText = new File(["hello world this is not parquet"], "fake.parquet", { type: "" })
-      await expect(validateDatasetFileMagic(fakeText, "parquet")).rejects.toThrowError(
+      await expect(validateDatasetFileMagic(fakeText)).rejects.toThrowError(
         /invalidParquetMagic/,
       )
-    })
-
-    it("validates Arrow IPC file (ARROW1) and stream (0xFFFFFFFF + positive len) signatures", () => {
-      const arrowFile = new Uint8Array(24)
-      arrowFile.set([0x41, 0x52, 0x52, 0x4f, 0x57, 0x31], 0)
-      arrowFile.set([0x41, 0x52, 0x52, 0x4f, 0x57, 0x31], 18)
-      expect(validateArrowMagicBytes(arrowFile.slice(0, 16), arrowFile.slice(-16), 24)).toBe("arrow-file")
-
-      const arrowStream = new Uint8Array(20)
-      arrowStream.set([0xff, 0xff, 0xff, 0xff], 0)
-      new DataView(arrowStream.buffer).setInt32(4, 128, true)
-      expect(validateArrowMagicBytes(arrowStream.slice(0, 16), arrowStream.slice(-16), 20)).toBe(
-        "arrow-stream",
-      )
-
-      // EOS (metadata length 0) or random bytes must fail
-      const badStream = new Uint8Array(16)
-      badStream.set([0xff, 0xff, 0xff, 0xff, 0, 0, 0, 0], 0)
-      expect(() => validateArrowMagicBytes(badStream, badStream, 16)).toThrowError(/invalidArrowMagic/)
     })
 
     it("strictly validates raw Blobs in unwrapIncomingDatasetInput without fabricating extensions", () => {
@@ -191,7 +158,6 @@ describe("parquet-sql-workbench-tools", () => {
       const unwrapped = unwrapIncomingDatasetInput(makeTransfer(parquetBlob))
       expect(unwrapped.kind).toBe("dataset-file")
       if (unwrapped.kind === "dataset-file") {
-        expect(unwrapped.datasetKind).toBe("parquet")
         expect(unwrapped.file.name).toBe("incoming-dataset.parquet")
       }
 
@@ -388,27 +354,7 @@ describe("parquet-sql-workbench-tools", () => {
     })
   })
 
-  describe("DuckDB SQL templates, safety & single-threaded bundle config", () => {
-    it("generates safe SQL templates using only fixed virtual names and quoted identifiers", () => {
-      const templates = getDuckDbSqlTemplates("parquet", [
-        { name: 'region"1', physicalType: "BYTE_ARRAY", logicalType: "STRING" },
-        { name: "latency ms", physicalType: "DOUBLE", logicalType: "-" },
-      ])
-      expect(templates).toHaveLength(4)
-      expect(templates[0]!.sql).toContain("read_parquet('dataset.parquet')")
-      expect(templates[1]!.sql).toContain("SUMMARIZE SELECT * FROM dataset;")
-      expect(templates[2]!.sql).toContain('"region""1"')
-      expect(templates[2]!.sql).toContain('"latency ms"')
-      expect(templates[2]!.sql).toContain('AS "avg_latency ms"')
-      expect(templates[2]!.sql).not.toContain('avg_"')
-      expect(quoteDuckDbIdentifier('a"b')).toBe('"a""b"')
-
-      expect(() => validateSqlInput("   ")).toThrowError(/sqlEmpty/)
-      expect(() => validateSqlInput("A".repeat(PARQUET_WORKBENCH_LIMITS.maxSqlChars + 1))).toThrowError(
-        /sqlTooLong/,
-      )
-    })
-
+  describe("tabular upload validation & export filenames", () => {
     it("rejects spoofed MIME tabular uploads in validateTabularTextFile", () => {
       expect(() => validateTabularTextFile({ name: "ok.csv", size: 64, type: "text/csv" })).not.toThrow()
       expect(() => validateTabularTextFile({ name: "ok.jsonl", size: 64, type: "" })).not.toThrow()
@@ -421,57 +367,6 @@ describe("parquet-sql-workbench-tools", () => {
       expect(() =>
         validateTabularTextFile({ name: "binary.exe", size: 64, type: "application/octet-stream" }),
       ).toThrowError(/invalidFileType/)
-    })
-
-    it("times out cleanly during DuckDB streaming batch iteration without unhandled rejection", async () => {
-      const cancelSent = vi.fn().mockResolvedValue(true)
-      const releaseHolder: { fn?: () => void } = {}
-      const fakeConn = {
-        send: vi.fn().mockResolvedValue({
-          schema: { fields: [{ name: "x", type: "INT" }] },
-          [Symbol.asyncIterator]() {
-            return {
-              next: () =>
-                new Promise<{ done: boolean; value: unknown }>((resolve) => {
-                  releaseHolder.fn = () => resolve({ done: true, value: undefined })
-                }),
-            }
-          },
-        }),
-        cancelSent,
-      }
-
-      const session = new DuckDbWorkbenchSession()
-      // Inject mocked connection directly to verify streaming timeout path deterministically
-      ;(session as unknown as { conn: unknown }).conn = fakeConn
-
-      const unhandled: unknown[] = []
-      const onUnhandled = (reason: unknown) => unhandled.push(reason)
-      process.on("unhandledRejection", onUnhandled)
-      try {
-        await expect(
-          session.executeQuery("SELECT * FROM dataset;", { timeoutMs: 25 }),
-        ).rejects.toThrowError(/timeout/)
-        expect(cancelSent).toHaveBeenCalled()
-        // Allow any microtasks to settle and confirm zero unhandled rejections
-        await new Promise((r) => setTimeout(r, 20))
-        expect(unhandled).toEqual([])
-      } finally {
-        releaseHolder.fn?.()
-        process.off("unhandledRejection", onUnhandled)
-      }
-    })
-
-    it("configures strictly single-threaded EH and MVP DuckDB bundles without COI", () => {
-      const bundles = getDuckDbSingleThreadBundles("https://tools.example.com")
-      expect(bundles.eh.mainModule).toBe(
-        `https://tools.example.com/duckdb/${PARQUET_WORKBENCH_LIMITS.duckDbVersion}/duckdb-eh.wasm`,
-      )
-      expect(bundles.eh.mainWorker).toBe(
-        `https://tools.example.com/duckdb/${PARQUET_WORKBENCH_LIMITS.duckDbVersion}/duckdb-browser-eh.worker.js`,
-      )
-      expect(bundles.mvp.mainModule).toContain("/duckdb-mvp.wasm")
-      expect("coi" in bundles).toBe(false)
     })
 
     it("builds safe export filenames", () => {

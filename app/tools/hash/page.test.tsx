@@ -1,11 +1,24 @@
 import React from "react"
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import HashPage from "./page"
+import { findPrimaryField } from "@/components/tool-route-bar"
+import { ToolRuntimeParamsProvider } from "@/components/tool-runtime-params"
+import { toolTransfers } from "@/lib/tool-transfer"
 
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
+  usePathname: () => "/tools/hash",
+}))
 vi.mock("@/hooks/use-translations", () => { const translate = (key: string) => key; return { useTranslations: () => translate } })
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }))
-vi.mock("@/components/tools/send-to-menu", () => ({ SendToMenu: () => null }))
+vi.mock("@/components/tools/send-to-menu", () => ({
+  SendToMenu: ({ source }: { source: string }) => (
+    <button type="button" aria-label={`continue · ${source}`}>
+      {source}
+    </button>
+  ),
+}))
 const hashFile = vi.hoisted(() => vi.fn())
 vi.mock("@/lib/file-hash", () => ({ hashFile }))
 
@@ -51,5 +64,72 @@ describe("hash file input", () => {
     expect(algorithms.length).toBeGreaterThan(15)
     expect(algorithms).toContainEqual({ algorithm: "sha2", size: 256 })
     expect(await screen.findByText(`digest-${algorithms.length - 1}`)).toBeInTheDocument()
+  })
+})
+
+describe("hash password-hash & KDF mode", () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+    window.history.replaceState(null, "", "/tools/hash")
+  })
+
+  afterEach(() => {
+    toolTransfers.clear()
+  })
+
+  it("switches to Password Hash & KDF mode with a single active primary input and derives HKDF", async () => {
+    render(
+      <main>
+        <HashPage />
+      </main>,
+    )
+
+    expect(document.querySelectorAll("[data-primary-input]")).toHaveLength(1)
+
+    fireEvent.click(screen.getByRole("radio", { name: "modePasswordHash" }))
+    expect(document.querySelectorAll("[data-primary-input]")).toHaveLength(1)
+
+    fireEvent.click(screen.getByRole("radio", { name: "familyHkdf" }))
+    const ikmInput = screen.getByPlaceholderText("ikmPlaceholder")
+    expect(findPrimaryField(document)).toBe(ikmInput)
+    fireEvent.change(ikmInput, { target: { value: "initial-key-material" } })
+
+    fireEvent.click(screen.getByRole("button", { name: "generateAction" }))
+    const encodedOut = await screen.findByLabelText("encodedHashLabel")
+    expect((encodedOut as HTMLTextAreaElement).value).toMatch(/^\$hkdf-sha256\$/)
+
+    expect(
+      screen.getByRole("button", { name: "continue · title · encodedHashLabel" }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole("button", { name: "continue · title · derivedKeyHexLabel" }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole("button", { name: "continue · title · derivedKeyBase64Label" }),
+    ).toBeInTheDocument()
+
+    // Editing input invalidates stale output immediately
+    fireEvent.change(ikmInput, { target: { value: "modified-key-material" } })
+    expect(screen.queryByLabelText("encodedHashLabel")).not.toBeInTheDocument()
+  })
+
+  it("deep-links via ?feature=argon2 and routes incoming $... hash strings to verify & inspect", async () => {
+    const incomingBcrypt = "$2b$10$a0DqbAziXUztJR.vKhKyLOFrzEtm6Wi6SeZ9sAFwh46tj/NWNdZBm"
+    const id = toolTransfers.put(incomingBcrypt, "hash")
+    window.history.replaceState(null, "", `/tools/hash#handoff=${id}`)
+
+    render(
+      <ToolRuntimeParamsProvider params={{ feature: "argon2" }}>
+        <main>
+          <HashPage />
+        </main>
+      </ToolRuntimeParamsProvider>,
+    )
+
+    const hashTextarea = await screen.findByPlaceholderText("verifyHashPlaceholder")
+    await waitFor(() => expect(hashTextarea).toHaveValue(incomingBcrypt))
+    expect(screen.getByText("Bcrypt ($2b$)")).toBeInTheDocument()
+    expect(document.querySelectorAll("[data-primary-input]")).toHaveLength(1)
+    expect(findPrimaryField(document)).toBe(hashTextarea)
   })
 })

@@ -111,7 +111,7 @@ function isDeterministicUuid(type: IdGeneratorType): boolean {
   return type === "uuid-v3" || type === "uuid-v5"
 }
 
-export default function IdToolkitPage() {
+export function IdToolkitPanel({ embedded = false }: { embedded?: boolean }) {
   const t = useTranslations("idToolkit", zhIdToolkit)
   const { locale } = useI18n()
   const runtimeParams = useToolRuntimeParams()
@@ -544,42 +544,57 @@ export default function IdToolkitPage() {
   )
 
   return (
-    <div className="container mx-auto max-w-6xl space-y-6 px-4 py-4 sm:py-6">
+    <div className={embedded ? "space-y-5" : "container mx-auto max-w-6xl space-y-6 px-4 py-4 sm:py-6"}>
       {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]">
-              <IdCard className="h-5 w-5" />
-            </div>
-            <h1 className="text-xl font-bold tracking-tight text-[var(--md-sys-color-on-surface)] sm:text-2xl">
-              {t("title")}
-            </h1>
-          </div>
+      {embedded ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="max-w-3xl text-sm text-[var(--md-sys-color-on-surface-variant)]">
             {t("description")}
           </p>
-          <div className="flex flex-wrap items-center gap-2 pt-0.5">
-            <Badge
-              variant="secondary"
-              className="gap-1.5 bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
-            >
-              <ShieldCheck className="h-3.5 w-3.5" />
-              {t("localPrivacyBadge")}
-            </Badge>
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-3 py-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">
-              <span>{t("classicUuidHint")}</span>
-              <Link
-                href="/tools/uuid"
-                className="inline-flex items-center gap-1 font-medium text-[var(--md-sys-color-primary)] hover:underline"
+          <Badge
+            variant="secondary"
+            className="gap-1.5 bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
+          >
+            <ShieldCheck className="h-3.5 w-3.5" />
+            {t("localPrivacyBadge")}
+          </Badge>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]">
+                <IdCard className="h-5 w-5" />
+              </div>
+              <h1 className="text-xl font-bold tracking-tight text-[var(--md-sys-color-on-surface)] sm:text-2xl">
+                {t("title")}
+              </h1>
+            </div>
+            <p className="max-w-3xl text-sm text-[var(--md-sys-color-on-surface-variant)]">
+              {t("description")}
+            </p>
+            <div className="flex flex-wrap items-center gap-2 pt-0.5">
+              <Badge
+                variant="secondary"
+                className="gap-1.5 bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]"
               >
-                {t("openClassicUuid")}
-                <ExternalLink className="h-3 w-3" />
-              </Link>
+                <ShieldCheck className="h-3.5 w-3.5" />
+                {t("localPrivacyBadge")}
+              </Badge>
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-3 py-1 text-xs text-[var(--md-sys-color-on-surface-variant)]">
+                <span>{t("classicUuidHint")}</span>
+                <Link
+                  href="/tools/uuid"
+                  className="inline-flex items-center gap-1 font-medium text-[var(--md-sys-color-primary)] hover:underline"
+                >
+                  {t("openClassicUuid")}
+                  <ExternalLink className="h-3 w-3" />
+                </Link>
+              </div>
             </div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* Main Tabs */}
       <Tabs

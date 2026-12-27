@@ -7,6 +7,7 @@ import type React from "react"
 import { useState, useRef, useEffect, useCallback } from "react"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import { FileDropZone } from "@/components/tools/file-drop-zone"
+import { PasswordHashPanel } from "@/components/tools/password-hash-panel"
 import { SendToMenu } from "@/components/tools/send-to-menu"
 import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control"
 import { Textarea } from "@/components/ui/textarea"
@@ -161,7 +162,27 @@ const algorithmDescriptions: Record<string, string> = {
 }
 
 
-export default function HashPage() {
+type HashPageMode = "standard" | "password-hash"
+
+function isPasswordHashFeature(feature?: string): boolean {
+  const normalized = feature?.toLowerCase().trim()
+  if (!normalized) return false
+  return (
+    normalized.includes("password") ||
+    normalized.includes("argon2") ||
+    normalized.includes("bcrypt") ||
+    normalized.includes("scrypt") ||
+    normalized.includes("pbkdf2") ||
+    normalized.includes("hkdf") ||
+    normalized.includes("kdf") ||
+    normalized.includes("phc") ||
+    normalized === "verify" ||
+    normalized.includes("验密") ||
+    normalized.includes("拆解")
+  )
+}
+
+function StandardHashView() {
   const t = useTranslations("hash", zhHash)
   const tc = useTranslations("common")
   const params = useToolRuntimeParams()
@@ -766,17 +787,7 @@ export default function HashPage() {
   const isCalculating = fileCalculating || textCalculating
 
   return (
-    <div className="container mx-auto max-w-5xl px-3 py-4 sm:px-4">
-      <header className="mb-6 text-center">
-        <h1 className="text-2xl font-bold text-[var(--md-sys-color-on-surface)] sm:text-3xl">
-          {t("title")}
-        </h1>
-        <p className="mt-2 text-sm text-[var(--md-sys-color-on-surface-variant)] sm:text-base">
-          {t("hashDescription")}
-        </p>
-      </header>
-
-      <div className="space-y-4">
+    <div className="mx-auto max-w-5xl space-y-4">
         <Card className="rounded-[var(--md-sys-shape-corner-large)] border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)]">
           <CardContent className="grid gap-4 pt-5 sm:grid-cols-2">
             <div className="flex items-start justify-between gap-3 rounded-[var(--md-sys-shape-corner-medium)] bg-[var(--md-sys-color-surface-container-low)] p-3">
@@ -874,6 +885,7 @@ export default function HashPage() {
                 <Textarea
                   id="hash-input"
                   ref={inputRef}
+                  data-primary-input="true"
                   placeholder={t("inputPlaceholder")}
                   value={input}
                   onChange={(event) => {
@@ -1286,7 +1298,44 @@ export default function HashPage() {
             </div>
           </CardContent>
         </Card>
-      </div>
+    </div>
+  )
+}
+
+export default function HashPage() {
+  const t = useTranslations("hash", zhHash)
+  const params = useToolRuntimeParams()
+  const [pageMode, setPageMode] = useState<HashPageMode>(() =>
+    isPasswordHashFeature(params?.feature) ? "password-hash" : "standard",
+  )
+
+  useEffect(() => {
+    const raw = params?.feature?.trim()
+    if (!raw) return
+    setPageMode(isPasswordHashFeature(raw) ? "password-hash" : "standard")
+  }, [params?.feature])
+
+  return (
+    <div className="container mx-auto max-w-6xl space-y-6 px-3 py-4 sm:px-4">
+      <header className="flex flex-col items-center gap-3 text-center">
+        <h1 className="text-2xl font-bold text-[var(--md-sys-color-on-surface)] sm:text-3xl">
+          {t("title")}
+        </h1>
+        <p className="text-sm text-[var(--md-sys-color-on-surface-variant)] sm:text-base">
+          {t("hashDescription")}
+        </p>
+        <SegmentedControl
+          value={pageMode}
+          onValueChange={(value) => setPageMode(value as HashPageMode)}
+          aria-label={t("title")}
+          className="grid w-full max-w-md grid-cols-2"
+        >
+          <SegmentedControlItem value="standard">{t("modeStandard")}</SegmentedControlItem>
+          <SegmentedControlItem value="password-hash">{t("modePasswordHash")}</SegmentedControlItem>
+        </SegmentedControl>
+      </header>
+
+      {pageMode === "standard" ? <StandardHashView /> : <PasswordHashPanel embedded />}
     </div>
   )
 }

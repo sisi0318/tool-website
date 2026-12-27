@@ -26,12 +26,14 @@ import {
 import CryptoJS from "crypto-js"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { FileDropZone } from "@/components/tools/file-drop-zone"
+import { GmCryptoPanel } from "@/components/tools/gm-crypto-panel"
 import { SendToMenu } from "@/components/tools/send-to-menu"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Progress } from "@/components/ui/progress"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control"
 import {
   Select,
   SelectContent,
@@ -146,11 +148,25 @@ const unavailableAlgorithmNames = [
   "Twofish",
   "IDEA",
   "RC5",
-  "SM4",
   "ChaCha20",
   "Salsa20",
   "A5/1",
 ]
+
+type CryptoPageMode = "symmetric" | "gm"
+
+function isGmCryptoFeature(feature?: string): boolean {
+  const normalized = feature?.toLowerCase().trim()
+  if (!normalized) return false
+  return (
+    normalized.includes("sm2") ||
+    normalized.includes("sm4") ||
+    normalized.includes("gm-crypto") ||
+    normalized === "gm" ||
+    normalized.includes("c1c3c2") ||
+    normalized.includes("c1c2c3")
+  )
+}
 
 const formatOptions: Array<{ id: CryptoInputFormat; name: string }> = [
   { id: "raw", name: "Raw" },
@@ -218,7 +234,7 @@ function readFileWithProgress(
   })
 }
 
-export default function CryptoPage() {
+function SymmetricCryptoView() {
   const t = useTranslations("crypto", zhCrypto)
   const tc = useTranslations("common")
   const params = useToolRuntimeParams()
@@ -665,20 +681,7 @@ export default function CryptoPage() {
     operation === "encrypt" ? t("encryptNow") : t("decryptNow")
 
   return (
-    <div className="container mx-auto max-w-5xl px-3 py-4 sm:px-4">
-      <header className="mb-6 text-center">
-        <div className="mb-2 flex items-center justify-center gap-2">
-          <ShieldCheck className={`h-8 w-8 ${M3_ICON_CLASS}`} aria-hidden="true" />
-          <h1 className="text-2xl font-bold text-[var(--md-sys-color-on-surface)] sm:text-3xl">
-            {t("title")}
-          </h1>
-        </div>
-        <p className="text-sm text-[var(--md-sys-color-on-surface-variant)] sm:text-base">
-          {t("description")}
-        </p>
-      </header>
-
-      <div className="space-y-4">
+    <div className="mx-auto max-w-5xl space-y-4">
         <Card className={M3_CARD_CLASS}>
           <CardContent className="pt-5">
             <RadioGroup
@@ -978,6 +981,7 @@ export default function CryptoPage() {
                     <Textarea
                       ref={inputRef}
                       id="crypto-input"
+                      data-primary-input="true"
                       value={input}
                       onChange={(event) => {
                         cancelProcessing()
@@ -1213,7 +1217,47 @@ export default function CryptoPage() {
             </Button>
           )}
         </div>
-      </div>
+    </div>
+  )
+}
+
+export default function CryptoPage() {
+  const t = useTranslations("crypto", zhCrypto)
+  const params = useToolRuntimeParams()
+  const [pageMode, setPageMode] = useState<CryptoPageMode>(() =>
+    isGmCryptoFeature(params?.feature) ? "gm" : "symmetric",
+  )
+
+  useEffect(() => {
+    const raw = params?.feature?.trim()
+    if (!raw) return
+    setPageMode(isGmCryptoFeature(raw) ? "gm" : "symmetric")
+  }, [params?.feature])
+
+  return (
+    <div className="container mx-auto max-w-6xl space-y-6 px-3 py-4 sm:px-4">
+      <header className="flex flex-col items-center gap-3 text-center">
+        <div className="flex items-center justify-center gap-2">
+          <ShieldCheck className={`h-8 w-8 ${M3_ICON_CLASS}`} aria-hidden="true" />
+          <h1 className="text-2xl font-bold text-[var(--md-sys-color-on-surface)] sm:text-3xl">
+            {t("title")}
+          </h1>
+        </div>
+        <p className="text-sm text-[var(--md-sys-color-on-surface-variant)] sm:text-base">
+          {t("description")}
+        </p>
+        <SegmentedControl
+          value={pageMode}
+          onValueChange={(value) => setPageMode(value as CryptoPageMode)}
+          aria-label={t("title")}
+          className="grid w-full max-w-lg grid-cols-2"
+        >
+          <SegmentedControlItem value="symmetric">{t("modeSymmetric")}</SegmentedControlItem>
+          <SegmentedControlItem value="gm">{t("modeGm")}</SegmentedControlItem>
+        </SegmentedControl>
+      </header>
+
+      {pageMode === "symmetric" ? <SymmetricCryptoView /> : <GmCryptoPanel embedded />}
     </div>
   )
 }

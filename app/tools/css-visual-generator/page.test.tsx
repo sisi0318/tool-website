@@ -129,10 +129,10 @@ describe("CssVisualGeneratorPage", () => {
     fireEvent.click(screen.getByTestId("gradient-compare-oklab"))
     expect(codeText()).toContain("in oklab")
 
-    // Direct handoff to /tools/color-palette-wcag
+    // Direct handoff to /tools/color (WCAG & OKLCH palette mode)
     fireEvent.click(screen.getByRole("button", { name: "gradientWcagDirectBtn" }))
     expect(mocks.openInTool).toHaveBeenCalledWith(
-      "color-palette-wcag",
+      "color",
       expect.stringMatching(/^#[0-9a-f]{6}$/),
       "css-visual-generator-gradient-wcag",
     )

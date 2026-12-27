@@ -6,8 +6,8 @@
     "node": ">=22.13.0 <25"
   },
   "scripts": {
-    "prebuild": "node scripts/copy-pdf-assets.mjs && node scripts/copy-vtracer-assets.mjs && node scripts/copy-ocr-assets.mjs && node scripts/copy-qpdf-assets.mjs && node scripts/copy-duckdb-assets.mjs && node scripts/copy-libarchive-assets.mjs && node scripts/copy-font-assets.mjs && node scripts/copy-jq-assets.mjs",
-    "predev": "node scripts/copy-pdf-assets.mjs && node scripts/copy-vtracer-assets.mjs && node scripts/copy-ocr-assets.mjs && node scripts/copy-qpdf-assets.mjs && node scripts/copy-duckdb-assets.mjs && node scripts/copy-libarchive-assets.mjs && node scripts/copy-font-assets.mjs && node scripts/copy-jq-assets.mjs",
+    "prebuild": "node scripts/copy-pdf-assets.mjs && node scripts/copy-vtracer-assets.mjs && node scripts/copy-ocr-assets.mjs && node scripts/copy-qpdf-assets.mjs && node scripts/copy-libarchive-assets.mjs && node scripts/copy-font-assets.mjs && node scripts/copy-jq-assets.mjs",
+    "predev": "node scripts/copy-pdf-assets.mjs && node scripts/copy-vtracer-assets.mjs && node scripts/copy-ocr-assets.mjs && node scripts/copy-qpdf-assets.mjs && node scripts/copy-libarchive-assets.mjs && node scripts/copy-font-assets.mjs && node scripts/copy-jq-assets.mjs",
     "build": "next build --webpack",
     "dev": "next dev --webpack",
     "e2e": "playwright test",
@@ -21,9 +21,7 @@
   },
   "dependencies": {
     "@ducanh2912/next-pwa": "^10.2.9",
-    "@duckdb/duckdb-wasm": "1.32.0",
     "@neslinesli93/qpdf-wasm": "0.3.1",
-    "@noble/curves": "^2.5.2",
     "@noble/hashes": "^2.4.0",
     "@paddleocr/paddleocr-js": "0.4.2",
     "@peculiar/x509": "^2.0.0",
@@ -47,7 +45,6 @@
     "@sqlite.org/sqlite-wasm": "3.53.0-build1",
     "@visioncortex/vtracer": "1.0.0-alpha.4",
     "@xyflow/react": "^12.10.2",
-    "age-encryption": "^0.4.0",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",
     "autoprefixer": "^10.4.20",
@@ -69,7 +66,6 @@
     "hyparquet": "1.35.3",
     "hyparquet-compressors": "1.1.5",
     "hyparquet-writer": "0.18.12",
-    "jose": "^6.3.1",
     "jq-wasm": "3.0.0-jq-1.8.2",
     "js-yaml": "^4.3.0",
     "jsbarcode": "^3.12.3",

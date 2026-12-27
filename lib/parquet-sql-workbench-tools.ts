@@ -13,15 +13,7 @@ export const PARQUET_WORKBENCH_LIMITS = {
   maxExportBytes: 32 * 1024 * 1024, // 32 MB
   maxConvertToParquetRows: 100_000,
   maxConvertToParquetCols: 256,
-  maxSqlChars: 64 * 1024,
-  maxSqlResultRows: 5_000,
-  defaultSqlResultRows: 1_000,
-  maxSqlResultBytes: 16 * 1024 * 1024, // 16 MB
   maxCellPreviewChars: 140,
-  sqlQueryTimeoutMs: 60_000,
-  sqlVirtualParquetName: "dataset.parquet",
-  sqlVirtualTableName: "dataset",
-  duckDbVersion: "1.32.0",
 } as const
 
 export type ParquetWorkbenchErrorCode =
@@ -29,7 +21,6 @@ export type ParquetWorkbenchErrorCode =
   | "fileTooLarge"
   | "invalidFileType"
   | "invalidParquetMagic"
-  | "invalidArrowMagic"
   | "corruptedParquet"
   | "emptyTextInput"
   | "textTooLarge"
@@ -40,13 +31,6 @@ export type ParquetWorkbenchErrorCode =
   | "convertRowLimit"
   | "convertColumnLimit"
   | "invalidRowRange"
-  | "sqlEmpty"
-  | "sqlTooLong"
-  | "sqlInitFailed"
-  | "sqlQueryFailed"
-  | "sqlResultLimit"
-  | "cancelled"
-  | "timeout"
 
 export class ParquetWorkbenchError extends Error {
   constructor(
@@ -58,9 +42,6 @@ export class ParquetWorkbenchError extends Error {
   }
 }
 
-export type DatasetFileKind = "parquet" | "arrow"
-export type ArrowMagicKind = "arrow-file" | "arrow-stream"
-export type DatasetMagicKind = "parquet" | ArrowMagicKind
 export type TabularImportFormat = "auto" | "csv" | "jsonl" | "json"
 export type ParquetExportFormat = "csv" | "jsonl" | "json" | "xlsx"
 export type ParquetConvertTargetType = "STRING" | "INT32" | "INT64" | "DOUBLE" | "BOOLEAN"
@@ -69,7 +50,6 @@ export type CellValueKind = "null" | "boolean" | "number" | "bigint" | "date" | 
 export interface ParquetFileOverview {
   fileName: string
   fileSize: number
-  datasetKind: DatasetFileKind
   rowCount: number
   rowCountText: string
   columnCount: number
@@ -154,19 +134,13 @@ export interface ParsedTabularInput {
   columns: ParquetConvertColumnSpec[]
 }
 
-export interface SqlTemplateItem {
-  id: "preview100" | "summarize" | "groupTopN" | "nullAudit"
-  sql: string
-}
-
 export type IncomingDatasetAction =
-  | { kind: "dataset-file"; file: File; datasetKind: DatasetFileKind }
+  | { kind: "dataset-file"; file: File }
   | { kind: "tabular-file"; file: File; suggestedFormat: TabularImportFormat }
   | { kind: "text"; text: string; suggestedFormat: TabularImportFormat }
   | { kind: "invalid"; code: ParquetWorkbenchErrorCode; detail?: string }
 
 const PARQUET_EXTENSIONS = new Set([".parquet", ".parq", ".pqt"])
-const ARROW_EXTENSIONS = new Set([".arrow", ".ipc", ".feather"])
 const TABULAR_TEXT_EXTENSIONS: Record<string, TabularImportFormat> = {
   ".csv": "csv",
   ".tsv": "csv",
@@ -179,13 +153,6 @@ const ALLOWED_PARQUET_MIMES = new Set([
   "application/vnd.apache.parquet",
   "application/parquet",
   "application/x-parquet",
-])
-
-const ALLOWED_ARROW_MIMES = new Set([
-  "application/vnd.apache.arrow.file",
-  "application/vnd.apache.arrow.stream",
-  "application/x-arrow",
-  "application/arrow",
 ])
 
 const ALLOWED_TABULAR_MIMES: Record<string, TabularImportFormat> = {
@@ -201,8 +168,6 @@ const ALLOWED_TABULAR_MIMES: Record<string, TabularImportFormat> = {
 const GENERIC_BINARY_MIMES = new Set(["", "application/octet-stream", "binary/octet-stream"])
 
 const PARQUET_MAGIC = [0x50, 0x41, 0x52, 0x31] // "PAR1"
-const ARROW_FILE_MAGIC = [0x41, 0x52, 0x52, 0x4f, 0x57, 0x31] // "ARROW1"
-const ARROW_STREAM_CONTINUATION = [0xff, 0xff, 0xff, 0xff]
 
 function normalizeMime(type: string | undefined): string {
   return (type ?? "").trim().toLowerCase().split(";")[0]?.trim() ?? ""
@@ -271,11 +236,7 @@ export function validateTabularTextFile(file: Pick<File, "name" | "size" | "type
   }
 }
 
-export function validateParquetFile(
-  file: Pick<File, "name" | "size" | "type">,
-  options: { allowArrow?: boolean } = {},
-): DatasetFileKind {
-  const allowArrow = options.allowArrow ?? true
+export function validateParquetFile(file: Pick<File, "name" | "size" | "type">): "parquet" {
   if (!Number.isFinite(file.size) || file.size <= 0) {
     throw new ParquetWorkbenchError("emptyFile")
   }
@@ -286,30 +247,17 @@ export function validateParquetFile(
   const ext = getLowerExtension(file.name)
   const mime = normalizeMime(file.type)
   const isParquetExt = PARQUET_EXTENSIONS.has(ext)
-  const isArrowExt = ARROW_EXTENSIONS.has(ext)
 
   if (!GENERIC_BINARY_MIMES.has(mime)) {
-    const isParquetMime = ALLOWED_PARQUET_MIMES.has(mime)
-    const isArrowMime = ALLOWED_ARROW_MIMES.has(mime)
-    if (!isParquetMime && !(allowArrow && isArrowMime)) {
+    if (!ALLOWED_PARQUET_MIMES.has(mime)) {
       // Explicit non-generic MIME (e.g. text/plain, image/png, application/pdf, text/html)
-      // must never be bypassed by a spoofed .parquet or .arrow extension.
+      // must never be bypassed by a spoofed .parquet extension.
       throw new ParquetWorkbenchError("invalidFileType", mime)
     }
-    if (isParquetMime) {
-      if (isArrowExt) {
-        throw new ParquetWorkbenchError("invalidFileType", `${mime} / ${ext}`)
-      }
-      return "parquet"
-    }
-    if (isParquetExt) {
-      throw new ParquetWorkbenchError("invalidFileType", `${mime} / ${ext}`)
-    }
-    return "arrow"
+    return "parquet"
   }
 
   if (isParquetExt) return "parquet"
-  if (allowArrow && isArrowExt) return "arrow"
   throw new ParquetWorkbenchError("invalidFileType", ext || mime || "unknown")
 }
 
@@ -322,29 +270,6 @@ export function validateParquetMagicBytes(head: Uint8Array, tail: Uint8Array, to
   if (!hasHead || !hasTail) {
     throw new ParquetWorkbenchError("invalidParquetMagic")
   }
-}
-
-export function validateArrowMagicBytes(
-  head: Uint8Array,
-  tail: Uint8Array,
-  totalBytes?: number,
-): ArrowMagicKind {
-  if (totalBytes !== undefined && totalBytes < 12) {
-    throw new ParquetWorkbenchError("invalidArrowMagic")
-  }
-  const hasFileHead = bytesMatchAt(head, ARROW_FILE_MAGIC, 0)
-  const hasFileTail = tail.length >= 6 && bytesMatchAt(tail, ARROW_FILE_MAGIC, tail.length - 6)
-  if (hasFileHead && hasFileTail && (totalBytes === undefined || totalBytes >= 14)) {
-    return "arrow-file"
-  }
-  if (head.length >= 8 && bytesMatchAt(head, ARROW_STREAM_CONTINUATION, 0)) {
-    const view = new DataView(head.buffer, head.byteOffset, head.byteLength)
-    const metadataLen = view.getInt32(4, true)
-    if (metadataLen > 0 && metadataLen < 64 * 1024 * 1024) {
-      return "arrow-stream"
-    }
-  }
-  throw new ParquetWorkbenchError("invalidArrowMagic")
 }
 
 async function readBlobSliceBytes(blob: Blob, start: number, end: number): Promise<Uint8Array> {
@@ -366,20 +291,14 @@ async function readBlobSliceBytes(blob: Blob, start: number, end: number): Promi
   })
 }
 
-export async function validateDatasetFileMagic(
-  blob: Blob,
-  kind: DatasetFileKind,
-): Promise<DatasetMagicKind> {
+export async function validateDatasetFileMagic(blob: Blob): Promise<"parquet"> {
   if (blob.size < 12) {
-    throw new ParquetWorkbenchError(kind === "parquet" ? "invalidParquetMagic" : "invalidArrowMagic")
+    throw new ParquetWorkbenchError("invalidParquetMagic")
   }
   const head = await readBlobSliceBytes(blob, 0, Math.min(16, blob.size))
   const tail = await readBlobSliceBytes(blob, Math.max(0, blob.size - 16), blob.size)
-  if (kind === "parquet") {
-    validateParquetMagicBytes(head, tail, blob.size)
-    return "parquet"
-  }
-  return validateArrowMagicBytes(head, tail, blob.size)
+  validateParquetMagicBytes(head, tail, blob.size)
+  return "parquet"
 }
 
 export function unwrapIncomingDatasetInput(transfer: ToolTransfer): IncomingDatasetAction {
@@ -403,8 +322,8 @@ export function unwrapIncomingDatasetInput(transfer: ToolTransfer): IncomingData
     }
 
     try {
-      const datasetKind = validateParquetFile(value, { allowArrow: true })
-      return { kind: "dataset-file", file: value, datasetKind }
+      validateParquetFile(value)
+      return { kind: "dataset-file", file: value }
     } catch (cause) {
       if (cause instanceof ParquetWorkbenchError) {
         return { kind: "invalid", code: cause.code, detail: cause.detail }
@@ -427,12 +346,7 @@ export function unwrapIncomingDatasetInput(transfer: ToolTransfer): IncomingData
     }
     if (ALLOWED_PARQUET_MIMES.has(mime)) {
       const file = new File([value], "incoming-dataset.parquet", { type: mime })
-      return { kind: "dataset-file", file, datasetKind: "parquet" }
-    }
-    if (ALLOWED_ARROW_MIMES.has(mime)) {
-      const ext = mime.includes("stream") ? ".ipc" : ".arrow"
-      const file = new File([value], `incoming-dataset${ext}`, { type: mime })
-      return { kind: "dataset-file", file, datasetKind: "arrow" }
+      return { kind: "dataset-file", file }
     }
     const tabularMimeFormat = ALLOWED_TABULAR_MIMES[mime]
     if (tabularMimeFormat) {
@@ -740,7 +654,6 @@ export function extractParquetOverview(
   return {
     fileName,
     fileSize,
-    datasetKind: "parquet",
     rowCount: toSafeNumber(metadata.num_rows),
     rowCountText: metadata.num_rows.toString(),
     columnCount: topColumns.length,
@@ -1452,84 +1365,6 @@ export function coerceAndWriteParquetBytes(
     columnCount: columns.length,
     coercedNullCount,
   }
-}
-
-export function quoteDuckDbIdentifier(name: string): string {
-  return `"${name.replace(/"/g, '""')}"`
-}
-
-export function validateSqlInput(sql: string): string {
-  const trimmed = sql.trim()
-  if (!trimmed) {
-    throw new ParquetWorkbenchError("sqlEmpty")
-  }
-  if (trimmed.length > PARQUET_WORKBENCH_LIMITS.maxSqlChars) {
-    throw new ParquetWorkbenchError("sqlTooLong", String(trimmed.length))
-  }
-  return trimmed
-}
-
-export function getDuckDbSqlTemplates(
-  datasetKind: DatasetFileKind,
-  columns: Array<{ name: string; physicalType?: string; logicalType?: string }>,
-): SqlTemplateItem[] {
-  const tableRef = PARQUET_WORKBENCH_LIMITS.sqlVirtualTableName
-  const parquetSource = `read_parquet('${PARQUET_WORKBENCH_LIMITS.sqlVirtualParquetName}')`
-  const fromClause = datasetKind === "parquet" ? parquetSource : tableRef
-
-  const groupCol =
-    columns.find(
-      (c) =>
-        c.logicalType === "STRING" ||
-        c.logicalType === "UTF8" ||
-        c.physicalType === "BYTE_ARRAY" ||
-        c.physicalType === "BOOLEAN",
-    )?.name ?? columns[0]?.name
-
-  const numericCol = columns.find(
-    (c) =>
-      c.physicalType === "DOUBLE" ||
-      c.physicalType === "FLOAT" ||
-      c.physicalType === "INT64" ||
-      c.physicalType === "INT32",
-  )?.name
-
-  const groupSql = groupCol
-    ? numericCol && numericCol !== groupCol
-      ? `SELECT\n  ${quoteDuckDbIdentifier(groupCol)},\n  COUNT(*) AS row_count,\n  ROUND(AVG(${quoteDuckDbIdentifier(numericCol)}), 2) AS ${quoteDuckDbIdentifier(`avg_${numericCol}`)}\nFROM ${tableRef}\nGROUP BY ${quoteDuckDbIdentifier(groupCol)}\nORDER BY row_count DESC\nLIMIT 20;`
-      : `SELECT\n  ${quoteDuckDbIdentifier(groupCol)},\n  COUNT(*) AS row_count\nFROM ${tableRef}\nGROUP BY ${quoteDuckDbIdentifier(groupCol)}\nORDER BY row_count DESC\nLIMIT 20;`
-    : `SELECT COUNT(*) AS total_rows FROM ${tableRef};`
-
-  const auditCols = columns.slice(0, 12)
-  const nullAuditSql =
-    auditCols.length > 0
-      ? auditCols
-          .map((col) => {
-            const quoted = quoteDuckDbIdentifier(col.name)
-            const escapedLiteral = col.name.replace(/'/g, "''")
-            return `SELECT '${escapedLiteral}' AS column_name, COUNT(*) AS total_rows, COUNT(*) - COUNT(${quoted}) AS null_count, ROUND(100.0 * (COUNT(*) - COUNT(${quoted})) / NULLIF(COUNT(*), 0), 2) AS null_pct FROM ${tableRef}`
-          })
-          .join("\nUNION ALL\n") + "\nORDER BY null_pct DESC;"
-      : `SUMMARIZE SELECT * FROM ${tableRef};`
-
-  return [
-    {
-      id: "preview100",
-      sql: `SELECT *\nFROM ${fromClause}\nLIMIT 100;`,
-    },
-    {
-      id: "summarize",
-      sql: `SUMMARIZE SELECT * FROM ${tableRef};`,
-    },
-    {
-      id: "groupTopN",
-      sql: groupSql,
-    },
-    {
-      id: "nullAudit",
-      sql: nullAuditSql,
-    },
-  ]
 }
 
 export function buildExportOutputFileName(

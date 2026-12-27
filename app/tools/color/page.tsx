@@ -1,10 +1,11 @@
 "use client"
 
 import { copyTextToClipboard } from "@/lib/clipboard"
-import Link from "next/link"
 import type React from "react"
 
 import { useState, useEffect, useRef, useMemo } from "react"
+import { ColorPaletteWcagPanel } from "@/components/tools/color-palette-wcag-panel"
+import { useToolRuntimeParams } from "@/components/tool-runtime-params"
 import { useTranslations } from "@/hooks/use-translations"
 import { useIncomingInput } from "@/hooks/use-incoming-input"
 import { zhColor } from "@/lib/translations/zh-namespaces/color"
@@ -19,6 +20,7 @@ import { Check, Copy, X, Settings, ChevronUp, ChevronDown, Palette, Zap, Refresh
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { Badge } from "@/components/ui/badge"
 import { Label } from "@/components/ui/label"
+import { SegmentedControl, SegmentedControlItem } from "@/components/ui/segmented-control"
 import { Switch } from "@/components/ui/switch"
 import debounce from "debounce"
 import { ColorPicker } from "@/components/ui/color-picker"
@@ -191,7 +193,23 @@ function parseFormatValue(label: ColorFormat["label"], value: string): string | 
   return parseColorInput(label, value)
 }
 
-export default function ColorPickerPage() {
+type ColorPageMode = "picker" | "wcag"
+
+function isWcagColorFeature(feature?: string): boolean {
+  const normalized = feature?.toLowerCase().trim()
+  if (!normalized) return false
+  return (
+    normalized.includes("contrast") ||
+    normalized.includes("palette") ||
+    normalized.includes("wcag") ||
+    normalized.includes("oklch") ||
+    normalized.includes("cvd") ||
+    normalized.includes("scale") ||
+    normalized.includes("tokens")
+  )
+}
+
+function ColorPickerView({ onOpenWcag }: { onOpenWcag: (hex: string) => void }) {
   const t = useTranslations("color", zhColor)
 
   // Base state
@@ -224,6 +242,9 @@ export default function ColorPickerPage() {
     if (!parsed) return
     editedFormatRef.current = null
     setColor(parsed.hex)
+    if (transfer.source === "css-visual-generator-gradient-wcag") {
+      onOpenWcag(parsed.hex)
+    }
   })
 
   // Find the closest named color
@@ -466,24 +487,21 @@ export default function ColorPickerPage() {
   }
 
   return (
-    <div className="container mx-auto px-4 py-4 max-w-6xl">
-      {/* Page title */}
-      <div className="text-center mb-8 space-y-3">
-        <h1 className="text-3xl font-bold text-[var(--md-sys-color-on-surface)] flex items-center justify-center gap-2">
-          <Palette className="h-8 w-8 text-[var(--md-sys-color-primary)]" />
-          {t("title")}
-        </h1>
-        <div className="flex flex-wrap items-center justify-center gap-2">
-          <SendToMenu value={color} source="color-picker-hex" />
-          <Link
-            href="/tools/color-palette-wcag"
-            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-3.5 py-1.5 text-xs font-medium text-[var(--md-sys-color-primary)] transition-colors hover:bg-[var(--md-sys-color-surface-container)]"
-          >
-            <Contrast className="h-3.5 w-3.5" />
-            {t("openWcagTool")}
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
-        </div>
+    <div>
+      {/* Quick actions bar */}
+      <div className="mb-6 flex flex-wrap items-center justify-center gap-2">
+        <SendToMenu value={color} source="color-picker-hex" />
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => onOpenWcag(color)}
+          className="inline-flex h-auto items-center gap-1.5 rounded-full border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-3.5 py-1.5 text-xs font-medium text-[var(--md-sys-color-primary)] transition-colors hover:bg-[var(--md-sys-color-surface-container)]"
+        >
+          <Contrast className="h-3.5 w-3.5" />
+          {t("openWcagTool")}
+          <ArrowRight className="h-3.5 w-3.5" />
+        </Button>
       </div>
 
       {/* Collapsible color settings */}
@@ -696,6 +714,7 @@ export default function ColorPickerPage() {
                     <div className="relative">
                       <Input
                         id={inputId}
+                        data-primary-input={format.label === "hex" ? "true" : undefined}
                         value={format.value}
                         onChange={(e) => handleFormatChange(e.target.value, format.label)}
                         aria-invalid={invalid || undefined}
@@ -749,6 +768,59 @@ export default function ColorPickerPage() {
           </Card>
         </div>
       </div>
+    </div>
+  )
+}
+
+export default function ColorPickerPage() {
+  const t = useTranslations("color", zhColor)
+  const runtimeParams = useToolRuntimeParams()
+  const [pageMode, setPageMode] = useState<ColorPageMode>(() =>
+    isWcagColorFeature(runtimeParams?.feature) ? "wcag" : "picker",
+  )
+  const [handedOffColor, setHandedOffColor] = useState<string | undefined>(undefined)
+
+  useEffect(() => {
+    const raw = runtimeParams?.feature?.trim()
+    if (!raw) return
+    if (isWcagColorFeature(raw)) {
+      setPageMode("wcag")
+    } else if (raw.toLowerCase() === "picker" || raw.toLowerCase() === "converter") {
+      setPageMode("picker")
+    }
+  }, [runtimeParams?.feature])
+
+  return (
+    <div className="container mx-auto max-w-6xl space-y-6 px-4 py-4">
+      <div className="flex flex-col items-center gap-4 text-center">
+        <h1 className="flex items-center justify-center gap-2 text-2xl font-bold text-[var(--md-sys-color-on-surface)] sm:text-3xl">
+          <Palette className="h-8 w-8 text-[var(--md-sys-color-primary)]" />
+          {t("title")}
+        </h1>
+        <SegmentedControl
+          value={pageMode}
+          onValueChange={(value) => {
+            setHandedOffColor(undefined)
+            setPageMode(value as ColorPageMode)
+          }}
+          aria-label={t("title")}
+          className="grid w-full max-w-xl grid-cols-2"
+        >
+          <SegmentedControlItem value="picker">{t("modePicker")}</SegmentedControlItem>
+          <SegmentedControlItem value="wcag">{t("modeWcag")}</SegmentedControlItem>
+        </SegmentedControl>
+      </div>
+
+      {pageMode === "picker" ? (
+        <ColorPickerView
+          onOpenWcag={(hex) => {
+            setHandedOffColor(hex)
+            setPageMode("wcag")
+          }}
+        />
+      ) : (
+        <ColorPaletteWcagPanel embedded initialColor={handedOffColor} />
+      )}
     </div>
   )
 }

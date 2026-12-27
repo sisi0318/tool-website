@@ -1,7 +1,7 @@
 export const enSqlDdlWorkbenchToolMeta = {
-  name: "SQL DDL & ER / ORM Workbench",
+  name: "SQL to ER & ORM",
   description:
-    "Parse MySQL, PostgreSQL, and SQLite DDL locally into interactive ER diagrams, Prisma/Drizzle/GORM/Zod models, and schema health audits",
+    "Parse SQL DDL into interactive ER diagrams, Prisma/Drizzle/GORM models, and schema audits",
 }
 
 export const enSqlDdlWorkbench = {
