@@ -45,7 +45,7 @@
     "@radix-ui/react-tooltip": "1.1.6",
     "@scalar/openapi-parser": "^0.29.38",
     "@sqlite.org/sqlite-wasm": "3.53.0-build1",
-    "@visioncortex/vtracer": "1.0.0-alpha.4",
+    "@visioncortex/vtracer": "1.0.0",
     "@xyflow/react": "^12.10.2",
     "age-encryption": "^0.4.0",
     "ajv": "^8.20.0",
